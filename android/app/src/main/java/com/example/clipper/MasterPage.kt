@@ -30,9 +30,8 @@ class MasterPage(context: Context, private val outputs: Outputs) : LinearLayout(
     private val ccGuide = context.text("", 12f, TEXT_DIM).apply { maxLines = 40 }
 
     private fun panel(name: String, vararg keys: Pair<String, String?>): ParamPanel =
-        ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, masterSend) { k ->
-            catalogue?.m(k) ?: -1
-        }.also { panels.add(it) }
+        ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, masterSend,
+            find = { k -> catalogue?.m(k) ?: -1 }).also { panels.add(it) }
 
     private fun k(key: String, caption: String? = null) = key to caption
 
