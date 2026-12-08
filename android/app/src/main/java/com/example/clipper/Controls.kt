@@ -35,6 +35,7 @@ val masterSend: Send = { i, v, then ->
 }
 
 // vertical: a tall fader with a short label below (strip cards); else a row: name, fader or menu, value.
+// tall (with vertical): the value above the fader, and a menu in its place for named values (the EFFECTS page).
 @SuppressLint("ViewConstructor")
 class ParamControl(
     context: Context,
@@ -43,6 +44,7 @@ class ParamControl(
     private val readout: (String?) -> Unit,
     private val send: Send,
     rowDp: Int = 34,                          // a row's height (bigger: the ENGINE panel)
+    private val tall: Boolean = false,
 ) : LinearLayout(context) {
     var index = -1
         private set
@@ -53,12 +55,16 @@ class ParamControl(
     private var state: ParamState? = null
     private var current = 0
 
-    private val label = context.text("", if (vertical) 11f else 13f, TEXT_DIM).apply {
+    private val label = context.text("", if (vertical && !tall) 11f else 13f, TEXT_DIM).apply {
         gravity = if (vertical) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        if (tall) {
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
     }
     private val fader = Fader(context).apply {
         this.vertical = this@ParamControl.vertical
-        stripDp = if (this@ParamControl.vertical) 16 else if (rowDp > 40) 18 else 12
+        stripDp = if (tall) 22 else if (this@ParamControl.vertical) 16 else if (rowDp > 40) 18 else 12
         accentColor = colour
     }
     private val value = context.text("", 13f, Color.WHITE).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
@@ -68,6 +74,18 @@ class ParamControl(
         if (vertical) {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            if (tall) {
+                value.gravity = Gravity.CENTER
+                choice.gravity = Gravity.CENTER
+                choice.arrow = false
+                choice.visibility = View.GONE
+                addView(value, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = context.dp(4)
+                })
+                addView(choice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(context.dp(2), 0, context.dp(2), context.dp(4))
+                })
+            }
             addView(fader, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
             addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         } else {
@@ -119,14 +137,22 @@ class ParamControl(
         val l = caption ?: p.label
         label.text = l
         name = caption ?: fullName(key, p.label)
-        if (!vertical) {
+        if (!vertical || tall) {
             val named = p.choices != null
-            fader.visibility = if (named) View.GONE else View.VISIBLE
+            // (tall: the fader's room is kept, empty, so the labels stay in line; a menu is given more width)
+            fader.visibility = if (!named) View.VISIBLE else if (tall) View.INVISIBLE else View.GONE
             choice.visibility = if (named) View.VISIBLE else View.GONE
             value.visibility = if (named) View.GONE else View.VISIBLE
             if (named) {
                 choice.choices = p.choices!!
                 if (!choice.isPressed) choice.show(p.value - p.min)
+            }
+            if (tall) (layoutParams as? LayoutParams)?.let { lp ->
+                val w = if (named) 1.6f else 1f
+                if (lp.weight != w) {
+                    lp.weight = w
+                    layoutParams = lp
+                }
             }
         }
         fader.bipolar = p.bipolar
@@ -153,9 +179,10 @@ class ParamPanel(
     private val find: (String) -> Int,
     rowDp: Int = 34,
     action: Pair<String, () -> Unit>? = null,   // a button at the right of the title (the ENGINE panel's RESET)
+    vertical: Boolean = false,                  // tall faders side by side, filling the panel's height (EFFECTS)
 ) : LinearLayout(context) {
     val controls = keys.map { (k, caption) ->
-        ParamControl(context, false, colour, readout, send, rowDp).also { it.bind(-1, k, caption) }
+        ParamControl(context, vertical, colour, readout, send, rowDp, tall = vertical).also { it.bind(-1, k, caption) }
     }
     private val keyCaptions = keys
     val titleView: TextView = context.text(title, 13f, Color.WHITE, bold = true)
@@ -168,7 +195,15 @@ class ParamPanel(
         head.addView(titleView, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (action != null) head.addView(context.button(action.first, 12f) { action.second() })
         addView(head, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(4) })
-        controls.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+        if (vertical) {
+            val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+            controls.forEach { row.addView(it, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(context.dp(3), 0, context.dp(3), 0)
+            }) }
+            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        } else {
+            controls.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+        }
     }
 
     // The keys found in the catalogue (once it is read).

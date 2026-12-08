@@ -23,11 +23,13 @@ finger and its value.
   the sound's own values); the envelope; filter and voice (model, POLY / MONO / LEGATO / UNISON, glide, priority,
   detune, spread, vintage, mod wheel and pressure targets).
 - **MOD:** LFO 1, LFO 2 and 3, envelope 2, and the modulation matrix: twelve slots, each a source, a destination and
-  an amount.
+  an amount. Sources: the LFOs, envelopes, velocity, key, mod wheel, pressure, random, slide, and MAC1-4 (the strip's
+  four macro faders, so a macro can move any destination).
 - **ARP:** the arpeggiator (mode, rate, octaves, gate, swing, probability, hold, order, SPICE, DICE, loop).
 
-**Page 3, EFFECTS:** the chosen strip's insert (type, A, B, C, mix), drive and sends (to the chorus, delay and
-reverb); and the master effects all four strips share: delay, chorus, reverb, EQ, compressor, DJ filter, DUST.
+**Page 3, EFFECTS:** two rows of tall faders. Above: the chosen strip's insert (type, A, B, C, mix), drive and sends
+(to the chorus, delay and reverb), and the master's EQ, compressor, DJ filter and DUST. Below: the master delay,
+chorus and reverb the sends feed. All four strips share the master effects.
 
 **Page 4, MASTER · MONITOR:** volume, tempo and CLOCK (MIDI: MidiSeq's clock sets the tempo; INT: the TEMPO
 setting), bend range; tuning (fine tune and A4 to match other instruments, and tunings such as just intonation or
@@ -65,22 +67,16 @@ The first build takes a few minutes: it compiles the firmware's C code for the t
 **If the build fails:** copy the red text from the **Build** panel (the first error is the one that matters) and
 paste it into the chat.
 
-## Testing checklist (phase 3, second round)
+## Testing checklist (phase 3, third round)
 
 The same list is in `NOTES.md` at the top of the repository. For anything that fails: what you did, what you
 expected, what happened.
 
-1. The new colours and the launcher icon (four interlocking rings); everything readable.
-2. SOUND, VOICE: the ENGINE panel is wider with taller rows; its title names the engine; move a few values, then
-   RESET: they go back to the sound's own (the envelope and the rest stay as they are).
-3. SOUND has VOICE, MOD and ARP only; ARP's panel works as before.
-4. EFFECTS: STRIP 1-4 switch the insert and sends; the insert types sound; the sends reach the delay, chorus and
-   reverb; the master effects act.
-5. MASTER · MONITOR: the master, tuning, monitor and MIDI columns; AUDIO OUTPUT lists the outputs.
-6. PATCHES, INITIALIZE: it asks; everything goes back to the start (sounds, channels 1-4, octaves, volume, effects);
-   saved patches are still listed.
-7. The load and peak with all four strips holding big chords (32 voices), and any crackle.
-8. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
+1. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
+   MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
+2. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
+   choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
+3. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing.
 
 ## What is where

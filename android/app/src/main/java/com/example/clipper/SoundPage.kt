@@ -129,6 +129,8 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
 }
 
 // The modulation matrix: twelve slots, each a source, a destination and an amount (as the FM-1's MOD page).
+// The source menu leaves out SEQ1-4 (the FM-1's MOD SEQ, not in the app) and puts LFO3 after LFO2. MAC1-4 are the
+// strip's four macro faders. A slot already set to a SEQ source (an old patch) still shows it.
 @SuppressLint("ViewConstructor")
 class MatrixPanel(
     context: Context,
@@ -144,6 +146,7 @@ class MatrixPanel(
     private val dstIndex = IntArray(slots) { -1 }
     private val srcMin = IntArray(slots)
     private val dstMin = IntArray(slots)
+    private val srcOrder = Array(slots) { IntArray(0) }   // the menu's items: each the value's offset from the minimum
 
     init {
         orientation = VERTICAL
@@ -160,7 +163,10 @@ class MatrixPanel(
             row.addView(dst[j], LayoutParams(context.dp(96), LayoutParams.WRAP_CONTENT))
             row.addView(amt[j], LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = context.dp(8) })
             addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(2) })
-            src[j].onChoose = { i -> if (srcIndex[j] >= 0) { src[j].show(i); send(srcIndex[j], srcMin[j] + i) { } } }
+            src[j].onChoose = { i ->
+                val v = srcOrder[j].getOrNull(i)
+                if (srcIndex[j] >= 0 && v != null) { src[j].show(i); send(srcIndex[j], srcMin[j] + v) { } }
+            }
             dst[j].onChoose = { i -> if (dstIndex[j] >= 0) { dst[j].show(i); send(dstIndex[j], dstMin[j] + i) { } } }
         }
     }
@@ -176,10 +182,31 @@ class MatrixPanel(
 
     fun show(params: List<ParamState>) {
         for (j in 0 until slots) {
-            params.getOrNull(srcIndex[j])?.let { p -> choose(src[j], p); srcMin[j] = p.min }
+            params.getOrNull(srcIndex[j])?.let { p -> chooseSource(j, p); srcMin[j] = p.min }
             params.getOrNull(dstIndex[j])?.let { p -> choose(dst[j], p); dstMin[j] = p.min }
             amt[j].show(params.getOrNull(amt[j].index))
         }
+    }
+
+    private fun chooseSource(j: Int, p: ParamState) {
+        val names = (p.choices ?: (p.min..p.max).map { "$it" }).map { it.trim() }
+        val current = p.value - p.min
+        val lfo3 = names.indexOf("LFO3")
+        val order = ArrayList<Int>()
+        names.forEachIndexed { i, n ->
+            if (i == lfo3) {
+                // (placed after LFO2)
+            } else if (n.startsWith("SEQ")) {
+                if (i == current) order.add(i)          // (kept while chosen)
+            } else {
+                order.add(i)
+                if (n == "LFO2" && lfo3 >= 0) order.add(lfo3)
+            }
+        }
+        if (lfo3 >= 0 && lfo3 !in order) order.add(lfo3)
+        srcOrder[j] = order.toIntArray()
+        src[j].choices = order.map { names[it] }
+        src[j].show(order.indexOf(current))
     }
 
     private fun choose(b: ChoiceButton, p: ParamState) {

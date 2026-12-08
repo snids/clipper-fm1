@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // EffectsPage.kt
 // Page 3, EFFECTS: the chosen strip's own effects (its insert, drive and the sends to the master effects) beside the
-// master effects all four strips share (delay, reverb, chorus, EQ, compressor, DJ filter, DUST).
+// master effects all four strips share (delay, reverb, chorus, EQ, compressor, DJ filter, DUST). Two rows of tall
+// faders filling the page: the strip's insert and sends with the master's EQ and dynamics, then the three effects the
+// sends feed (delay, chorus, reverb).
 package com.example.clipper
 
 import android.annotation.SuppressLint
@@ -10,7 +12,6 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ScrollView
 
 @SuppressLint("ViewConstructor")
 class EffectsPage(context: Context, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
@@ -26,11 +27,11 @@ class EffectsPage(context: Context, private val onSelect: (Int) -> Unit) : Linea
 
     private fun stripPanel(name: String, vararg keys: Pair<String, String?>): ParamPanel =
         ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, stripSendTo,
-            { key -> catalogue?.p(key) ?: -1 }).also { stripPanels.add(it) }
+            find = { key -> catalogue?.p(key) ?: -1 }, vertical = true).also { stripPanels.add(it) }
 
     private fun masterPanel(name: String, vararg keys: Pair<String, String?>): ParamPanel =
         ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, masterSend,
-            { key -> catalogue?.m(key) ?: -1 }).also { masterPanels.add(it) }
+            find = { key -> catalogue?.m(key) ?: -1 }, vertical = true).also { masterPanels.add(it) }
 
     init {
         orientation = VERTICAL
@@ -51,25 +52,21 @@ class EffectsPage(context: Context, private val onSelect: (Int) -> Unit) : Linea
         val tone = masterPanel("EQ · DYNAMICS", k("EQ_LOW", "EQ LOW"), k("EQ_MID", "EQ MID"), k("EQ_HIGH", "EQ HIGH"),
             k("COMP", "COMPRESSOR"), k("DJ_FILTER", "DJ FILTER"), k("DUST", "DUST"))
 
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-        row.addView(column(insert, sends), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(delay, chorus), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(reverb), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(tone), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        // Each panel's width follows its controls (a menu counts 1.6), so the faders are all about as wide.
+        addView(row(insert to 5.6f, sends to 4f, tone to 6f), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(row(delay to 6.2f, chorus to 2f, reverb to 4.6f), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            topMargin = context.dp(8)
+        })
     }
 
-    private fun column(vararg views: View): View {
-        val box = LinearLayout(context).apply { orientation = VERTICAL }
-        views.forEach {
-            box.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = context.dp(8)
+    private fun row(vararg panels: Pair<View, Float>): View {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+        panels.forEach { (v, w) ->
+            row.addView(v, LayoutParams(0, LayoutParams.MATCH_PARENT, w).apply {
+                setMargins(context.dp(4), 0, context.dp(4), 0)
             })
         }
-        return ScrollView(context).apply {
-            addView(box)
-            setPadding(context.dp(4), 0, context.dp(4), 0)
-        }
+        return row
     }
 
     fun setCatalogue(c: Catalogue) {
