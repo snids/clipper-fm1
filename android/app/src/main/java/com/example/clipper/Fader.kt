@@ -58,9 +58,9 @@ class Fader @JvmOverloads constructor(
     var onTouchChanged: ((Boolean) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF262626.toInt() }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TRACK }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3FC6CF.toInt() }
-    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF808080.toInt() }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEXT_DIM }
     private val stripRect = RectF()
     private val fillRect = RectF()
 

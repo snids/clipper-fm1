@@ -33,7 +33,7 @@ The synth core of the Android app (`android/`, from Phase 2): Clipper's own soun
 | interrupts off (`fm1_irq_off`) | `audio_lock` taken by the control side: a sound load, a value set, WAVE's table build (microseconds each) |
 | USB / TRS MIDI ISRs | `cl_midi` on any thread, under `midi_lock`, into the firmware's MIDI queue; the render reads it |
 
-Lock order: `ctl_lock` → `audio_lock`, `ctl_lock` → `midi_lock`. The control side never waits for the render (no
+Lock order: `ctl_lock` → `audio_lock` → `midi_lock`, `ctl_lock` → `midi_lock`. The control side never waits for the render (no
 call blocks on audio progress), so a lost stream cannot hang it; `clipper_cli threads` checks this.
 
 ## Hooks in the firmware

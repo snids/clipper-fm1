@@ -15,12 +15,15 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-const val TEXT_DIM = 0xFF9A9A9A.toInt()
-const val PANEL = 0xFF1C1C1C.toInt()
-const val CONTROL = 0xFF2C2C2C.toInt()
+// Clipper's colours: a night sea (the background, panels, controls), sky, sun and sunset (the strips).
+const val BACKGROUND = 0xFF081521.toInt()
+const val TEXT_DIM = 0xFF8EA4BA.toInt()
+const val PANEL = 0xFF102236.toInt()
+const val CONTROL = 0xFF1B3550.toInt()
+const val TRACK = 0xFF16293D.toInt()      // a fader's or meter's empty part
 
-// One colour per strip.
-val STRIP_COLOURS = intArrayOf(0xFFFFD600.toInt(), 0xFF00D6FF.toInt(), 0xFFFF5CD2.toInt(), 0xFF60FF60.toInt())
+// One colour per strip: ocean blue, sky, sun, sunset.
+val STRIP_COLOURS = intArrayOf(0xFF3FA2FF.toInt(), 0xFF9ED8FF.toInt(), 0xFFFFC94A.toInt(), 0xFFFF7F45.toInt())
 
 // Condensed type everywhere: more of each name fits in the narrow strips.
 val FONT: Typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)

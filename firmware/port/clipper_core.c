@@ -10,7 +10,7 @@
  * USB / TRS MIDI ISRs          cl_midi on any thread: it fills the firmware's MIDI queue under midi_lock (several
  *                              producers now); the render reads the queue, as the ISR did
  * the ISR preempts the loop    both run at once on different cores: real fences (RING_PUBLISH / RING_ACQUIRE)
- * Lock order: ctl_lock -> audio_lock (fm1_irq_off), ctl_lock -> midi_lock; never the reverse.
+ * Lock order: ctl_lock -> audio_lock (fm1_irq_off) -> midi_lock, ctl_lock -> midi_lock; never the reverse.
  *
  * Strips: the firmware's synth parts (NPART 4), each its own engine, sound, voices, effects and arpeggiator. A strip
  * listens on its MIDI channel (any, several strips may share one); cl_midi rewrites each message to the internal
@@ -215,6 +215,9 @@ static void cl_defaults(void)                     /* felucca_init, without the p
     }
 }
 
+static tune_t cl_tune0;                            /* the tuning and bend range at the start (cl_reset) */
+static uint8_t cl_bend0;
+
 int cl_init(uint32_t seed)
 {
     pthread_mutexattr_t a;
@@ -226,6 +229,8 @@ int cl_init(uint32_t seed)
     pthread_mutexattr_destroy(&a);
     cl_seeded = seed;
     cl_tick_clock = seed;
+    cl_tune0 = tune_cfg;
+    cl_bend0 = midi_bend;
     pthread_mutex_lock(&ctl_lock);
     cl_defaults();
     if (!bank_ready)
@@ -457,6 +462,32 @@ void cl_midi(const uint8_t *m, uint32_t len)
     pthread_mutex_unlock(&midi_lock);
 }
 
+/* everything as at the start (cl_init): the four default sounds, channels 1-4, the master; what sounds is let go */
+void cl_reset(void)
+{
+    uint32_t s;
+    if (!cl_ready)
+        return;
+    pthread_mutex_lock(&ctl_lock);
+    fm1_irq_off();
+    pthread_mutex_lock(&midi_lock);               /* (lock order: audio_lock, then midi_lock: cl_midi takes midi_lock alone) */
+    for (s = 0; s < NPART; s++)
+        memset(cl_held[s], 0, sizeof cl_held[s]);
+    for (s = 0; s < NTRK; s++)
+        memset(trk[s].ms, 0, sizeof trk[s].ms);
+    tune_cfg = cl_tune0;                           /* (cl_defaults builds the tuning from it) */
+    midi_bend = cl_bend0;
+    cl_defaults();
+    pthread_mutex_unlock(&midi_lock);
+    panic_req = (uint8_t)((1u << NTRK) - 1u);
+    part_ctl_reset();
+    fm1_irq_on();
+    for (s = 0; s < NPART; s++)
+        bump((int)s);
+    atomic_fetch_add(&cl_mchg, 1u);
+    pthread_mutex_unlock(&ctl_lock);
+}
+
 void cl_all_notes_off(void)
 {
     uint32_t s;
@@ -505,6 +536,28 @@ void cl_set_sound(int s, int e, int p)
     pthread_mutex_unlock(&ctl_lock);
 }
 void cl_set_engine(int s, int e) { cl_set_sound(s, e, 0); }
+
+/* the engine's eight values back to the sound's own (what loading it set), the rest of the strip as it is */
+void cl_engine_reset(int s)
+{
+    track_t *t;
+    const engine_t *e;
+    uint32_t i;
+    if (!cl_ready || !strip_ok(s))
+        return;
+    pthread_mutex_lock(&ctl_lock);
+    t = &trk[s];
+    e = ENGINES[t->eng_req % NENGINES];
+    if (e->npresets) {
+        fm1_irq_off();
+        for (i = 0; i < 8u; i++)
+            t->p[P_E0 + i] = (int16_t)e->presets[t->preset % e->npresets].e[i];
+        fm1_irq_on();
+        fm6_track_loaded(t);                       /* (FM6: PTCH's patch) */
+    }
+    bump(s);
+    pthread_mutex_unlock(&ctl_lock);
+}
 void cl_set_preset(int s, int p) { if (strip_ok(s)) cl_set_sound(s, trk[s].eng_req % NENGINES, p); }
 
 int cl_channel(int s) { return strip_ok(s) ? cl_ch[s] : 0; }

@@ -552,6 +552,50 @@ static void check_state(void)
     routing_default();
 }
 
+/* INITIALIZE (cl_reset): everything as cl_init left it, notes let go; RESET of the engine's values (cl_engine_reset) */
+static uint8_t *initial_state;
+static void check_reset(void)
+{
+    size_t n = cl_state_size();
+    uint8_t *b = malloc(n);
+    int s, e0 = P("E0"), k, same = 1, kept;
+    int16_t v[8];
+    cl_set_sound(0, 12, 3);                       /* HYBRID, its fourth sound */
+    for (k = 0; k < 8; k++)
+        v[k] = (int16_t)cl_get(0, e0 + k);
+    cl_set(0, P("LEVEL"), 77);
+    for (k = 0; k < 8; k++)
+        cl_set(0, e0 + k, k & 1 ? -20 : 5);
+    cl_engine_reset(0);
+    for (k = 0; k < 8; k++)
+        same &= cl_get(0, e0 + k) == v[k];
+    kept = cl_get(0, P("LEVEL")) == 77 && cl_engine(0) == 12 && cl_preset(0) == 3;
+    check(same && kept, "RESET: the engine's eight values back to the sound's own, the rest kept");
+    for (s = 0; s < CL_STRIPS; s++) {             /* a setup far from the start, notes held */
+        cl_set_sound(s, (s * 5 + 3) % cl_engines(), 1);
+        cl_set(s, P("ARP_MODE"), 2);
+        cl_set_channel(s, 9 + s);
+        cl_set_octave(s, -1);
+        midi3(0x90 | (uint32_t)(8 + s), 60, 100);
+    }
+    cl_master_set(M("TEMPO"), 177);
+    cl_master_set(M("REV_TYPE"), 3);
+    render(0.3, 0);
+    cl_reset();
+    render(2.0, 0);
+    cl_state_save(b, n);
+    {
+        int sounding = 0;
+        for (s = 0; s < CL_STRIPS; s++)
+            sounding += cl_voices(s);
+        check(!memcmp(b, initial_state, n) && sounding == 0 && cl_channel(3) == 4,
+              "INITIALIZE: the state as at the start, byte for byte, channels 1-4, every note let go (%d sounding)",
+              sounding);
+    }
+    free(b);
+    routing_default();
+}
+
 static void check_load(const char *dir)
 {
     static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
@@ -592,6 +636,8 @@ static void check_load(const char *dir)
 static int cmd_check(const char *dir)
 {
     cl_init(1234);
+    initial_state = malloc(cl_state_size());
+    cl_state_save(initial_state, cl_state_size());
     check(cl_engines() == 23, "23 engines");
     check_params();
     check_cc();
@@ -601,6 +647,7 @@ static int cmd_check(const char *dir)
     check_arp();
     check_wave_strips();
     check_state();
+    check_reset();
     check_load(dir);
     check_sounds(dir);
     printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
@@ -674,7 +721,11 @@ static int cmd_threads(double secs)
     while (now_s() - t0 < secs) {               /* the control thread: sounds, engines, parameters, ticks */
         int s = (int)(i % 4u);
         double c0 = now_s(), d;
-        if (i % 5u == 0)
+        if (i % 37u == 36u)
+            cl_reset();
+        else if (i % 11u == 10u)
+            cl_engine_reset(s);
+        else if (i % 5u == 0)
             cl_set_engine(s, (int)((i / 5u) % 23u));
         else
             cl_set_preset(s, (int)(i % 7u));

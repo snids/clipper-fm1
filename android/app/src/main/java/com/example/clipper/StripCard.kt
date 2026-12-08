@@ -214,7 +214,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
 
 // A thin level bar.
 class MeterView(context: Context, colour: Int) : View(context) {
-    private val back = Paint().apply { color = 0xFF262626.toInt() }
+    private val back = Paint().apply { color = TRACK }
     private val fill = Paint().apply { color = colour }
     var level = 0f
         set(v) {

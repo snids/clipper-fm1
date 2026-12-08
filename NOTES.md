@@ -5,8 +5,9 @@ Move fixed items to **Done**.
 
 ## Status
 
-Phase 3 (the real interface) written: STRIPS, SOUND, MASTER · MONITOR (with the audio output picker), PATCHES;
-32 voices. **Waiting for the user's build and test** (checklist below). Next: Phase 4, refinement from testing, user
+Phase 3 (the real interface): built and tested by the user (first round: all passed); second round written from
+their notes (colours, icon, SOUND / EFFECTS / MASTER split, engine RESET, INITIALIZE). **Waiting for the user's
+build and test** (checklist below). Next: Phase 4, refinement from testing, user
 samples and wavetables, WAV recording.
 
 ## Phase 0: assessment of Clipper 1.3.1
@@ -153,6 +154,12 @@ interface, 4 refinement from testing.
 
 ## Ideas
 
+- The macros on the SOUND page too (removed in phase 3 at the user's request: they are on the strip cards), if a
+  single view of a sound is wanted.
+- The modulation sequencer: its settings (rate, length, smoothing, start) were on SOUND and are dropped (the user's
+  choice: no use without its lanes). The settings stay as a sound or a patch sets them; an editor for the lanes would
+  bring them back.
+
 - Two-thread rendering through the firmware's second-core split (`cpu1_run`), if the tablet's load needs it.
 - Render natively at 48 kHz (tables are generated for 44.1 kHz).
 - DX7 `.syx` banks into FM6 / FMX, Scala `.scl` tunings, user wavetables: the firmware has the code.
@@ -160,21 +167,19 @@ interface, 4 refinement from testing.
 
 ## Testing checklist
 
-Phase 3 (also in `android/README.md`). For anything that fails: what you did, what you expected, what happened.
+Phase 3, second round (also in `android/README.md`). For anything that fails: what you did, what you expected,
+what happened.
 
-1. STRIPS: the four cards fit (nothing cut off or overlapping); ENGINE, SOUND, ◀ ▶ and SOUNDS BY KIND change the
-   sound; the faders' labels and readout make sense; double-tap resets.
-2. FX: each press switches the two effect faders (filter / drive, chorus / delay, reverb / insert) and they act.
-3. MUTE silences the strip. ARP UP with a chord held: arpeggiates; HOLD keeps it going; follows MidiSeq's clock.
-4. SOUND: STRIP 1-4 switch; VOICE, MOD and ARP · INSERT show that strip; the ENGINE panel's names follow the engine;
-   values change the sound; the readout names them.
-5. MOD: LFO1 → PITCH in slot 1 with an amount: vibrato.
-6. MASTER: volume, delay / reverb / chorus, EQ, DJ filter, DUST act; CLOCK MIDI follows MidiSeq, INT uses TEMPO.
-7. MONITOR: MIDI lights; load and peak with all four strips holding big chords (32 voices); any crackle.
-8. PATCHES: save / load a strip (keeps the target's channel), save / load a setup, rename, delete.
-9. A CC from MidiSeq or a controller moves the fader on screen (CC 16-19 macros, 7 level, 10 pan).
-10. At home: a MIDI keyboard (phase 2 item 6); a USB audio interface chosen under AUDIO OUTPUT, unplugged and
-    plugged back while playing (phase 2 item 12).
+1. The new colours and the launcher icon (four interlocking rings); everything readable.
+2. SOUND, VOICE: the ENGINE panel is wider with taller rows; its title names the engine; RESET puts its values back
+   to the sound's own (the rest stays).
+3. SOUND has VOICE, MOD and ARP only.
+4. EFFECTS: STRIP 1-4 switch the insert and sends; inserts sound; sends reach the delay / chorus / reverb; master
+   effects act.
+5. MASTER · MONITOR: master, tuning, monitor, MIDI; AUDIO OUTPUT lists the outputs.
+6. PATCHES, INITIALIZE: asks; everything back to the start; saved patches still listed.
+7. Load and peak with four strips holding big chords (32 voices); any crackle.
+8. At home: a MIDI keyboard; a USB audio interface chosen, unplugged and plugged back while playing.
 
 ## Done
 
@@ -196,3 +201,9 @@ Phase 3 (also in `android/README.md`). For anything that fails: what you did, wh
   `setOutput` / `deviceId` in `native-lib.cpp` (the chosen output, else Android's), a second read of a strip after
   each change (a MIDI CC lands in the render a block later); `VOICE_BUDGET` 32 after the tablet's 13 % load (15 %
   peak) with 16.
+- Phase 3, second round (the user's notes after the first round passed): ocean colours (night sea, sky, sun,
+  sunset) and an icon of four interlocking rings; SOUND is VOICE (a wider ENGINE panel with RESET: `cl_engine_reset`),
+  MOD, ARP (macros, insert and the mod sequencer's settings off it); a new EFFECTS page (the strip's insert, drive
+  and sends, the master delay, chorus, reverb, EQ and dynamics); MASTER · MONITOR is the master, tuning (kept: it
+  applies to every note played) and the monitor; INITIALIZE on PATCHES (`cl_reset`: the state as at the start,
+  checked byte for byte in `clipper_cli check`; the tuning and bend range are restored too).

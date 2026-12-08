@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SoundPage.kt
-// Page 2, SOUND: everything about the chosen strip's sound, in three parts.
-//   VOICE: the engine's own eight values (its names), the envelope, filter and voice, macros and sends
+// Page 2, SOUND: the chosen strip's sound, in three parts (its effects are on page 3, its macros on its strip card).
+//   VOICE: the engine's own eight values (its names; RESET: back to the sound's own), the envelope, filter and voice
 //   MOD: LFO 1, 2 and 3, envelope 2, and the twelve-slot modulation matrix
-//   ARP · INSERT: the arpeggiator, the insert effect, the modulation sequencer's settings
+//   ARP: the arpeggiator
 package com.example.clipper
 
 import android.annotation.SuppressLint
@@ -23,15 +23,16 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
     private val readout = context.text("", 15f, Color.WHITE)
     private val title = context.text("", 15f, Color.WHITE, bold = true)
     private val stripTabs = Tabs(context, (1..ClipperBridge.STRIPS).map { "STRIP $it" }, 14f, STRIP_COLOURS) { onSelect(it) }
-    private val partTabs = Tabs(context, listOf("VOICE", "MOD", "ARP · INSERT"), 14f) { showPart(it) }
+    private val partTabs = Tabs(context, listOf("VOICE", "MOD", "ARP"), 14f) { showPart(it) }
     private val panels = ArrayList<ParamPanel>()
     private val parts = ArrayList<View>()
     private lateinit var matrixPanel: MatrixPanel
+    private lateinit var enginePanel: ParamPanel
 
-    private fun panel(name: String, vararg keys: Pair<String, String?>): ParamPanel =
-        ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, send) { k ->
-            catalogue?.p(k) ?: -1
-        }.also { panels.add(it) }
+    private fun panel(name: String, vararg keys: Pair<String, String?>, rowDp: Int = 34,
+                      action: Pair<String, () -> Unit>? = null): ParamPanel =
+        ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, send,
+            { k -> catalogue?.p(k) ?: -1 }, rowDp, action).also { panels.add(it) }
 
     private fun k(key: String, caption: String? = null) = key to caption
 
@@ -46,16 +47,16 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         addView(readout.apply { setPadding(context.dp(4), context.dp(4), 0, context.dp(4)) })
 
         // VOICE
-        val engine = panel("ENGINE", k("E0"), k("E1"), k("E2"), k("E3"), k("E4"), k("E5"), k("E6"), k("E7"))
+        val engine = panel("ENGINE", k("E0"), k("E1"), k("E2"), k("E3"), k("E4"), k("E5"), k("E6"), k("E7"),
+            rowDp = 56, action = "RESET" to { val s = strip; Engine.post { ClipperBridge.engineReset(s) } })
+        enginePanel = engine
         val env = panel("ENVELOPE", k("ATK", "ATTACK"), k("DEC", "DECAY"), k("SUS", "SUSTAIN"), k("REL", "RELEASE"),
             k("ENV_FLT", "→ FILTER"), k("ENV_PIT", "→ PITCH"), k("ENV_SHP", "→ SHAPE"), k("VEL_FLT", "VELOCITY → FILT"))
         val voice = panel("FILTER · VOICE", k("FILTER", "FILTER"), k("FMODEL", "MODEL"), k("VOICE", "VOICE MODE"),
             k("GLIDE", "GLIDE"), k("GLIDE_MODE", "GLIDE MODE"), k("PRIO", "PRIORITY"), k("ALLOC", "ALLOCATION"),
             k("DETUNE", "DETUNE"), k("SPREAD", "SPREAD"), k("VINTAGE", "VINTAGE"), k("MW_DST", "MOD WHEEL →"),
             k("AT_DST", "PRESSURE →"))
-        val macros = panel("MACROS · SENDS", k("MAC1"), k("MAC2"), k("MAC3"), k("MAC4"), k("DIST", "DRIVE"),
-            k("CHORUS", "CHORUS"), k("DELAY", "DELAY"), k("REVERB", "REVERB"), k("LEVEL", "LEVEL"), k("PAN", "PAN"))
-        parts.add(columns(listOf(engine), listOf(env), listOf(voice), listOf(macros)))
+        parts.add(columns(listOf(engine), listOf(env), listOf(voice), weights = floatArrayOf(1.5f, 1f, 1.1f)))
 
         // MOD
         val lfo1 = panel("LFO 1", k("LFO_RATE", "RATE"), k("LFO_WAVE", "WAVE"), k("LFO_PHASE", "PHASE"),
@@ -68,15 +69,11 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         val matrix = MatrixPanel(context, { t -> readout.text = t ?: "" }, send) { key -> catalogue?.p(key) ?: -1 }
         parts.add(columns(listOf(lfo1), listOf(lfo23, env2), listOf(matrix), weights = floatArrayOf(1f, 1f, 2f)))
 
-        // ARP · INSERT
+        // ARP
         val arp = panel("ARPEGGIATOR", k("ARP_MODE", "MODE"), k("ARP_RATE", "RATE"), k("ARP_OCT", "OCTAVES"),
             k("ARP_GATE", "GATE"), k("ARP_SWING", "SWING"), k("ARP_PROB", "PROBABILITY"), k("ARP_HOLD", "HOLD"),
             k("ARP_ORDER", "ORDER"), k("SPICE", "SPICE"), k("DICE", "DICE"), k("ARP_LOOP", "LOOP"))
-        val insert = panel("INSERT", k("INS_TYPE", "TYPE"), k("INS_A", "A"), k("INS_B", "B"), k("INS_C", "C"),
-            k("INS_MIX", "MIX"))
-        val mseq = panel("MOD SEQUENCER", k("MS_RATE", "RATE"), k("MS_LEN", "LENGTH"), k("MS_SMTH", "SMOOTH"),
-            k("MS_START", "START"))
-        parts.add(columns(listOf(arp), listOf(insert, mseq), listOf(), listOf()))
+        parts.add(columns(listOf(arp), listOf(), listOf()))
 
         val frame = FrameLayout(context)
         parts.forEach { frame.addView(it) }
@@ -125,6 +122,7 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         val c = catalogue ?: return
         title.text = "${c.engineName(m.engine)} · ${c.presetNames.getOrNull(m.engine)?.getOrNull(m.preset) ?: ""}"
         title.setTextColor(STRIP_COLOURS[strip])
+        enginePanel.titleView.text = "ENGINE: ${c.engineName(m.engine)}"
         panels.forEach { it.show(m.params) }
         matrixPanel.show(m.params)
     }

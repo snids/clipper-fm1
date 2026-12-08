@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MasterPage.kt
-// Page 3, MASTER · MONITOR: the master section shared by the four strips (volume, tempo and clock, tuning, delay,
-// reverb, chorus, EQ, compressor, DJ filter, DUST), and the monitor: the audio output (a USB audio interface can be
-// chosen here), load, MIDI coming in, and the CCs a strip answers to.
+// Page 4, MASTER · MONITOR: the master (volume, tempo and clock, bend range, tuning) and the monitor: the audio output
+// (a USB audio interface can be chosen here), load, MIDI coming in, and the CCs a strip answers to. (The master
+// effects are on page 3, EFFECTS.)
 package com.example.clipper
 
 import android.annotation.SuppressLint
@@ -44,19 +44,10 @@ class MasterPage(context: Context, private val outputs: Outputs) : LinearLayout(
             k("BEND_RANGE", "BEND RANGE"))
         val tuning = panel("TUNING", k("FINE_TUNE", "FINE TUNE"), k("TUNE_SYS", "TUNING"), k("TUNE_ROOT", "ROOT"),
             k("TUNE_A4", "A4"))
-        val delay = panel("DELAY", k("DLY_TIME", "TIME"), k("DLY_MODE", "MODE"), k("DLY_FDBK", "FEEDBACK"),
-            k("DLY_COLOR", "COLOUR"), k("DLY_MIX", "LEVEL"))
-        val reverb = panel("REVERB", k("REV_TYPE", "TYPE"), k("REV_SIZE", "SIZE"), k("REV_DAMP", "DAMPING"),
-            k("REV_PRE", "PRE-DELAY"))
-        val chorus = panel("CHORUS", k("CHO_RATE", "RATE"), k("CHO_DEPTH", "DEPTH"))
-        val tone = panel("EQ · DYNAMICS", k("EQ_LOW", "EQ LOW"), k("EQ_MID", "EQ MID"), k("EQ_HIGH", "EQ HIGH"),
-            k("COMP", "COMPRESSOR"), k("DJ_FILTER", "DJ FILTER"), k("DUST", "DUST"))
-
         val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-        row.addView(column(master, tuning), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(delay, reverb, chorus), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(tone), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(column(buildMonitor()), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.1f))
+        row.addView(column(master, tuning), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.2f))
+        row.addView(column(buildMonitor()), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        row.addView(column(buildMidi()), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         output.onChoose = { i ->
@@ -85,11 +76,17 @@ class MasterPage(context: Context, private val outputs: Outputs) : LinearLayout(
         box.addView(audio)
         box.addView(caption("LOAD"))
         box.addView(load)
-        box.addView(caption("MIDI CONTROLLERS"))
+        return box
+    }
+
+    private fun buildMidi(): View {
+        val box = context.panel("MIDI")
+        fun caption(s: String) = context.text(s, 11f, TEXT_DIM).apply { setPadding(0, context.dp(8), 0, context.dp(2)) }
+        box.addView(caption("CONTROLLERS"))
         box.addView(controllers)
-        box.addView(caption("LAST MIDI MESSAGE"))
+        box.addView(caption("LAST MESSAGE"))
         box.addView(last)
-        box.addView(caption("MIDI CHANNELS"))
+        box.addView(caption("CHANNELS"))
         val grid = LinearLayout(context).apply { orientation = VERTICAL }
         for (r in 0 until 2) {
             val line = LinearLayout(context).apply { orientation = HORIZONTAL }

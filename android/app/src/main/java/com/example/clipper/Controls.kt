@@ -42,6 +42,7 @@ class ParamControl(
     colour: Int,
     private val readout: (String?) -> Unit,
     private val send: Send,
+    rowDp: Int = 34,                          // a row's height (bigger: the ENGINE panel)
 ) : LinearLayout(context) {
     var index = -1
         private set
@@ -57,7 +58,7 @@ class ParamControl(
     }
     private val fader = Fader(context).apply {
         this.vertical = this@ParamControl.vertical
-        stripDp = if (this@ParamControl.vertical) 16 else 12
+        stripDp = if (this@ParamControl.vertical) 16 else if (rowDp > 40) 18 else 12
         accentColor = colour
     }
     private val value = context.text("", 13f, Color.WHITE).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
@@ -72,7 +73,7 @@ class ParamControl(
         } else {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = context.dp(34)
+            minimumHeight = context.dp(rowDp)
             addView(label, LayoutParams(context.dp(112), LayoutParams.WRAP_CONTENT))
             addView(fader, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(choice, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -150,17 +151,23 @@ class ParamPanel(
     readout: (String?) -> Unit,
     send: Send,
     private val find: (String) -> Int,
+    rowDp: Int = 34,
+    action: Pair<String, () -> Unit>? = null,   // a button at the right of the title (the ENGINE panel's RESET)
 ) : LinearLayout(context) {
     val controls = keys.map { (k, caption) ->
-        ParamControl(context, false, colour, readout, send).also { it.bind(-1, k, caption) }
+        ParamControl(context, false, colour, readout, send, rowDp).also { it.bind(-1, k, caption) }
     }
     private val keyCaptions = keys
+    val titleView: TextView = context.text(title, 13f, Color.WHITE, bold = true)
 
     init {
         orientation = VERTICAL
         background = rounded(PANEL, context.dp(6).toFloat())
         setPadding(context.dp(10), context.dp(6), context.dp(10), context.dp(8))
-        addView(context.text(title, 13f, Color.WHITE, bold = true).apply { setPadding(0, 0, 0, context.dp(4)) })
+        val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(titleView, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (action != null) head.addView(context.button(action.first, 12f) { action.second() })
+        addView(head, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(4) })
         controls.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
     }
 

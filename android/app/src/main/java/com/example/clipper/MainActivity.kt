@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MainActivity.kt
 // The screen: a top bar (pages, volume, all notes off) over page 1 (the four strips), page 2 (the chosen strip's
-// sound), page 3 (the master and the monitor) or page 4 (saved patches). It follows the synth: whatever changes a
+// sound), page 3 (its effects and the master effects), page 4 (the master and the monitor) or page 5 (patches). It follows the synth: whatever changes a
 // setting (the screen, a MIDI CC, a program change, a loaded patch) shows within a tenth of a second.
 package com.example.clipper
 
@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var volume: ParamControl
     private lateinit var pageStrips: LinearLayout
     private lateinit var pageSound: SoundPage
+    private lateinit var pageEffects: EffectsPage
     private lateinit var pageMaster: MasterPage
     private lateinit var pagePatches: PatchPage
     private lateinit var tabs: Tabs
@@ -67,7 +68,7 @@ class MainActivity : AppCompatActivity() {
                     masterSeen = m
                     readMaster()
                 }
-                if (page == 2) pageMaster.showStatus(midiInput.connected, now)
+                if (page == 3) pageMaster.showStatus(midiInput.connected, now)
             }
             handler.postDelayed(this, 50)
         }
@@ -102,6 +103,7 @@ class MainActivity : AppCompatActivity() {
                 catalogue = c
                 cards.forEach { it.setCatalogue(c) }
                 pageSound.setCatalogue(c)
+                pageEffects.setCatalogue(c)
                 pageMaster.setCatalogue(c)
                 pagePatches.setCatalogue(c)
                 volume.bind(c.m("VOLUME"), "VOLUME", "VOLUME")
@@ -137,7 +139,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildScreen(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0E0E0E.toInt())
+            setBackgroundColor(BACKGROUND)
         }
         root.addView(buildTopBar())
 
@@ -151,10 +153,12 @@ class MainActivity : AppCompatActivity() {
             })
         }
         pageSound = SoundPage(this) { s -> select(s) }
+        pageEffects = EffectsPage(this) { s -> select(s) }
         pageMaster = MasterPage(this, outputs)
         pagePatches = PatchPage(this) { s -> select(s) }
         pages.addView(pageStrips)
         pages.addView(pageSound)
+        pages.addView(pageEffects)
         pages.addView(pageMaster)
         pages.addView(pagePatches)
         root.addView(pages, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -168,7 +172,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), dp(4))
         }
         top.addView(text("CLIPPER", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
-        tabs = Tabs(this, listOf("STRIPS", "SOUND", "MASTER · MONITOR", "PATCHES"), 14f) { showPage(it) }
+        tabs = Tabs(this, listOf("STRIPS", "SOUND", "EFFECTS", "MASTER · MONITOR", "PATCHES"), 14f) { showPage(it) }
         tabs.views.forEachIndexed { i, t ->
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (i > 0) marginStart = dp(6)
@@ -187,21 +191,24 @@ class MainActivity : AppCompatActivity() {
         page = n
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageSound.visibility = if (n == 1) View.VISIBLE else View.GONE
-        pageMaster.visibility = if (n == 2) View.VISIBLE else View.GONE
-        pagePatches.visibility = if (n == 3) View.VISIBLE else View.GONE
-        if (n == 2) pageMaster.showOutputs()
-        if (n == 3) pagePatches.refresh()
+        pageEffects.visibility = if (n == 2) View.VISIBLE else View.GONE
+        pageMaster.visibility = if (n == 3) View.VISIBLE else View.GONE
+        pagePatches.visibility = if (n == 4) View.VISIBLE else View.GONE
+        if (n == 3) pageMaster.showOutputs()
+        if (n == 4) pagePatches.refresh()
         tabs.show(n)
     }
 
-    // The strip the SOUND and PATCHES pages show.
+    // The strip the SOUND, EFFECTS and PATCHES pages show.
     private fun select(i: Int) {
         selected = i
         cards.forEach { it.selectedStrip = it.strip == i }
         pageSound.select(i)
+        pageEffects.select(i)
         pagePatches.select(i)
         models[i]?.let {
             pageSound.show(it)
+            pageEffects.show(it)
             pagePatches.show(it)
         }
     }
@@ -211,6 +218,7 @@ class MainActivity : AppCompatActivity() {
             models[i] = m
             cards[i].show(m)
             pageSound.show(m)
+            pageEffects.show(m)
             pagePatches.show(m)
         }
     }
@@ -218,6 +226,7 @@ class MainActivity : AppCompatActivity() {
     private fun readMaster() {
         Engine.post({ MasterModel.read() }) { m ->
             pageMaster.show(m)
+            pageEffects.show(m)
             volume.show(m.params.getOrNull(volume.index))
         }
     }

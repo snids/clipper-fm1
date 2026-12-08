@@ -1,17 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher icon: four faders in the strips' colours, in a ring. -->
+<!-- The launcher icon: four interlocking rings (the four strips, a Venn diagram) in the strips' colours. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M23.38,54 a30.62,30.62 0 1 0 61.25,0 a30.62,30.62 0 1 0 -61.25,0" android:strokeColor="#FFF2F2F2" android:strokeWidth="3.4" android:fillColor="#00000000" />
-    <path android:pathData="M38.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF2E2E2E" />
-    <path android:pathData="M47.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF2E2E2E" />
-    <path android:pathData="M56.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF2E2E2E" />
-    <path android:pathData="M65.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF2E2E2E" />
-    <path android:pathData="M38.50,44.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v26.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-26.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFFD600" />
-    <path android:pathData="M47.50,34.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v36.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-36.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF00D6FF" />
-    <path android:pathData="M56.50,40.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v30.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-30.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFF5CD2" />
-    <path android:pathData="M65.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FF60FF60" />
+    <path android:pathData="M29.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF3FA2FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    <path android:pathData="M48.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF9ED8FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    <path android:pathData="M29.00,63.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FFFFC94A" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    <path android:pathData="M48.00,63.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FFFF7F45" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    <group>
+        <clip-path android:pathData="M49.40,32.25 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M29.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF3FA2FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
+    <group>
+        <clip-path android:pathData="M27.65,54.00 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M29.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF3FA2FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
+    <group>
+        <clip-path android:pathData="M54.87,48.53 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M29.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF3FA2FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
+    <group>
+        <clip-path android:pathData="M54.87,59.47 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M48.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF9ED8FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
+    <group>
+        <clip-path android:pathData="M46.65,54.00 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M48.00,44.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FF9ED8FF" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
+    <group>
+        <clip-path android:pathData="M49.40,51.25 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0" />
+        <path android:pathData="M29.00,63.50 a15.5,15.5 0 1 0 31.0,0 a15.5,15.5 0 1 0 -31.0,0" android:strokeColor="#FFFFC94A" android:strokeWidth="4.2" android:fillColor="#00000000" />
+    </group>
 </vector>

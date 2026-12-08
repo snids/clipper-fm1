@@ -27,6 +27,7 @@ object ClipperBridge {
     // ---- MIDI in: one complete message. data1 -1: a one-byte message (clock, START, STOP); data2 -1: two bytes.
     external fun midi(status: Int, data1: Int, data2: Int)
     external fun allNotesOff()                               // control
+    external fun reset()                                     // control: everything as at the start (INITIALIZE)
     external fun midiActivity(channel: Int): Int             // messages seen on a channel (0-15) since start
 
     // ---- sounds (the names and the bank never change: read them once)
@@ -43,6 +44,7 @@ object ClipperBridge {
     external fun setEngine(strip: Int, engine: Int)          // control: the engine's first sound
     external fun setPreset(strip: Int, preset: Int)          // control: a sound of the strip's engine
     external fun setSound(strip: Int, engine: Int, preset: Int)   // control
+    external fun engineReset(strip: Int)                    // control: E0-E7 back to the sound's own values
 
     // ---- a strip's MIDI
     external fun channel(strip: Int): Int                    // 1-16, 0 off

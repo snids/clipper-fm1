@@ -197,6 +197,7 @@ JNI(void, midi)(JNIEnv *, jobject, jint status, jint data1, jint data2) {
 }
 
 JNI(void, allNotesOff)(JNIEnv *, jobject) { cl_all_notes_off(); }
+JNI(void, reset)(JNIEnv *, jobject) { cl_reset(); }
 JNI(jint, midiActivity)(JNIEnv *, jobject, jint ch) { return static_cast<jint>(cl_midi_activity(ch)); }
 
 // ---- sounds ----
@@ -214,6 +215,7 @@ JNI(jint, preset)(JNIEnv *, jobject, jint s) { return cl_preset(s); }
 JNI(void, setEngine)(JNIEnv *, jobject, jint s, jint e) { cl_set_engine(s, e); }
 JNI(void, setPreset)(JNIEnv *, jobject, jint s, jint p) { cl_set_preset(s, p); }
 JNI(void, setSound)(JNIEnv *, jobject, jint s, jint e, jint p) { cl_set_sound(s, e, p); }
+JNI(void, engineReset)(JNIEnv *, jobject, jint s) { cl_engine_reset(s); }
 
 // ---- a strip's MIDI ----
 

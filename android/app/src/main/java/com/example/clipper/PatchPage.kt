@@ -50,7 +50,12 @@ class PatchPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
                 "channel, octave and mute).", saveStrip, stripList).weight(1f, marginDp = 4))
         panels.addView(buildPanel("SETUPS",
             "Everything: the four strips (sounds, channels, octaves) and the master. Tap a name to load it.",
-            context.button("SAVE SETUP", 15f) { askSaveSetup() }, setupList).weight(1f, marginDp = 4))
+            LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                addView(context.button("SAVE SETUP", 15f) { askSaveSetup() })
+                addView(context.button("INITIALIZE", 15f) { askInitialize() },
+                    LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dp(10) })
+            }, setupList).weight(1f, marginDp = 4))
         addView(panels, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
@@ -188,6 +193,15 @@ class PatchPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         val s = strip
         Patches.loadStrip(context, s, name) { ok ->
             say(if (ok) "$name loaded onto strip ${s + 1}" else "could not load $name")
+        }
+    }
+
+    // Everything back to the start: the four first sounds (HYBRID, DIGITAL, JUNO, ACID) on channels 1-4, the master's
+    // defaults. Saved patches and setups stay.
+    private fun askInitialize() {
+        confirm("Initialize? All four strips and the master go back to the start (saved patches and setups stay). " +
+            "Save the setup first to keep it.", "INITIALIZE") {
+            Engine.post({ ClipperBridge.reset() }) { say("initialized") }
         }
     }
 
