@@ -31,6 +31,7 @@ object ClipperBridge {
     external fun reset()                                     // control: everything as at the start (INITIALIZE)
     external fun midiActivity(channel: Int): Int             // messages seen on a channel (0-15; 16: the keys) since start
     external fun keys(note: Int, velocity: Int)              // any thread: the screen's keyboard, to strips on KEYS (velocity 0: off)
+    external fun play(strip: Int, note: Int, velocity: Int)  // any thread: a note to one strip, whatever its channel (SOUND page)
 
     // ---- sounds (the names and the bank never change: read them once)
     external fun engines(): Int

@@ -118,6 +118,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         keyboard.releaseAll()
+        pageSound.keyboard.releaseAll()
         handler.removeCallbacks(refresh)
         outputs.stop()
         midiInput.stop()
@@ -198,6 +199,7 @@ class MainActivity : AppCompatActivity() {
     private fun showPage(n: Int) {
         page = n
         if (n != 0) keyboard.releaseAll()
+        if (n != 1) pageSound.keyboard.releaseAll()
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageSound.visibility = if (n == 1) View.VISIBLE else View.GONE
         pageEffects.visibility = if (n == 2) View.VISIBLE else View.GONE

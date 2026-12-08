@@ -4,6 +4,7 @@
 //   VOICE: the engine's own eight values (its names; RESET: back to the sound's own), the envelope, filter and voice
 //   MOD: LFO 1, 2 and 3, envelope 2, and the twelve-slot modulation matrix
 //   ARP: the arpeggiator
+// Under them, the keyboard: it plays the strip shown (whatever its channel), to hear each change.
 package com.example.clipper
 
 import android.annotation.SuppressLint
@@ -28,6 +29,7 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
     private val parts = ArrayList<View>()
     private lateinit var matrixPanel: MatrixPanel
     private lateinit var enginePanel: ParamPanel
+    val keyboard = Keyboard(context) { n, v -> ClipperBridge.play(strip, n, v) }
 
     private fun panel(name: String, vararg keys: Pair<String, String?>, rowDp: Int = 34,
                       action: Pair<String, () -> Unit>? = null): ParamPanel =
@@ -78,6 +80,9 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         val frame = FrameLayout(context)
         parts.forEach { frame.addView(it) }
         addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(keyboard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            setMargins(context.dp(4), context.dp(6), context.dp(4), 0)
+        })
         matrixPanel = matrix
         showPart(0)
     }
@@ -112,6 +117,7 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
     }
 
     fun select(i: Int) {
+        if (i != strip) keyboard.releaseAll()     // (its notes let go on the strip they started on)
         strip = i
         stripTabs.show(i)
         readout.text = ""

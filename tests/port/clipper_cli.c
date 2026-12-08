@@ -292,6 +292,18 @@ static void check_routing(void)
         midi3(0x81, 60, 0);
         cl_set_channel(1, 99);
         check(cl_channel(1) == CL_KEYS, "a channel past KEYS is KEYS");
+        /* the SOUND page's keyboard: one strip, its channel off */
+        cl_set_channel(2, 0);
+        for (k = 0; k < CL_STRIPS; k++)
+            cl_meter(k);
+        cl_play(2, 60, 100);
+        render(0.3, 0);
+        {
+            int32_t a = cl_meter(0), b = cl_meter(1), c = cl_meter(2), d = cl_meter(3);
+            check(c > 300 && a < 30 && b < 30 && d < 30, "a note played on strip 3 alone, its channel off (%d; others %d %d %d)",
+                  c, a, b, d);
+        }
+        cl_play(2, 60, 0);
         routing_default();
         quiet();
     }

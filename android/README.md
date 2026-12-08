@@ -20,7 +20,8 @@ finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, a
 whose channel is KEYS (several: layered). A strip's own OCT moves it up or down; KEYS VELOCITY (on MASTER ·
 MONITOR) sets how hard the pads play.
 
-**Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts:
+**Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts, with the keyboard under them: here it
+plays the strip shown, whatever its channel, to hear each change as it is made:
 - **VOICE:** the engine's own eight values, with its names (HYBRID's CUT RES FENV PTCH ...) and **RESET** (back to
   the sound's own values); the envelope; filter and voice (model, POLY / MONO / LEGATO / UNISON, glide, priority,
   detune, spread, vintage, mod wheel and pressure targets).
@@ -78,15 +79,17 @@ expected, what happened.
    menu names the model it plays; double-tap resets a fader (centred ones to the middle: PAN, MACRO 1-2, FILTER,
    the envelope and LFO amounts, matrix amounts, EQ LOW / MID / HIGH, DJ FILTER), everywhere; EQ bars fill from
    the middle.
-2. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
+2. SOUND: the keyboard under the panels plays the strip shown (STRIP 1-4), even with its channel OFF or on MIDI;
+   moving a value while holding a pad changes the sound; switching strips while holding lets the note go.
+3. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
    pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
    strip on KEYS does not hear MIDI. Chords (several pads at once); the pads fill the space (no header); the
    strip's OCT moves them; KEYS VELOCITY on the MASTER panel changes how hard they play, and is kept after a restart.
-3. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
+4. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
-4. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
+5. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
    choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
-5. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
+6. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing.
 
 ## What is where

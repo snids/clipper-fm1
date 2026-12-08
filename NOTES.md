@@ -213,6 +213,7 @@ what happened.
   its menus) read past the list; FMODEL's names were one off as well. `clipper_cli check` now reads every named
   value of every engine (under ASan in the run). The EQ (dB around the middle) is now centred (`bipolar`);
   double-tap reset is the fader's own test (a tap that moved a little still counts).
+- The keyboard on SOUND too: it plays the strip shown, whatever its channel (`cl_play`; checked).
 - Voices: 32 (8 per strip) confirmed on the tablet: under 20 % load with four strips holding big chords (16 voices
   had measured 13 %, peak 15 %). Desktop costs per engine for reference (16 voices, four strips of one engine):
   HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under 1.3 %.

@@ -3,6 +3,7 @@
 // The keyboard under the strips on page 1: two rows of pads, C3-B3 below and C4-B4 above (C4 = MIDI 60), after
 // MidiSeq's; nothing else. It plays the strips whose channel is KEYS (one or several: a layer), not MIDI; each
 // strip's own OCT moves it. Several pads at once (chords). The velocity is set on MASTER · MONITOR (KeyVelocity).
+// On the SOUND page the same keyboard plays the strip shown instead, whatever its channel (play: where notes go).
 package com.example.clipper
 
 import android.annotation.SuppressLint
@@ -36,7 +37,10 @@ object KeyVelocity {
 }
 
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-class Keyboard(context: Context) : LinearLayout(context) {
+class Keyboard(
+    context: Context,
+    private val play: (Int, Int) -> Unit = { n, v -> ClipperBridge.keys(n, v) },   // (note, velocity; 0: off)
+) : LinearLayout(context) {
     private val names = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     private val base = 48                                  // the lower row's C (C3)
     private val pads = ArrayList<TextView>()               // lower row first: pads[row * 12 + key]
@@ -79,14 +83,14 @@ class Keyboard(context: Context) : LinearLayout(context) {
     }
 
     private fun press(i: Int) {
-        if (playing[i]) ClipperBridge.keys(base + i, 0)
+        if (playing[i]) play(base + i, 0)
         playing[i] = true
-        ClipperBridge.keys(base + i, KeyVelocity.value)
+        play(base + i, KeyVelocity.value)
         pads[i].background = rounded(padColour(i, true), context.dp(4).toFloat())
     }
 
     private fun release(i: Int) {
-        if (playing[i]) ClipperBridge.keys(base + i, 0)
+        if (playing[i]) play(base + i, 0)
         playing[i] = false
         pads[i].background = rounded(padColour(i, false), context.dp(4).toFloat())
     }

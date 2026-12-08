@@ -399,12 +399,9 @@ static void strip_release(uint32_t s)              /* (midi_lock held) every not
 }
 
 /* (midi_lock held) a channel message to every strip listening on `match` (a channel 1..16, or CL_KEYS) */
-static void to_strips(int8_t match, uint32_t ty, uint32_t d1, uint32_t d2)
+static void to_strip(uint32_t s, uint32_t ty, uint32_t d1, uint32_t d2)
 {
-    uint32_t s;
-    for (s = 0; s < NPART; s++) {
-        if (cl_ch[s] != match)
-            continue;
+    {
         if (ty == 0x90u && !d2)
             ty = 0x80u;                            /* (velocity 0: a note-off) */
         switch (ty) {
@@ -442,6 +439,13 @@ static void to_strips(int8_t match, uint32_t ty, uint32_t d1, uint32_t d2)
         }
     }
 }
+static void to_strips(int8_t match, uint32_t ty, uint32_t d1, uint32_t d2)
+{
+    uint32_t s;
+    for (s = 0; s < NPART; s++)
+        if (cl_ch[s] == match)
+            to_strip(s, ty, d1, d2);
+}
 
 void cl_midi(const uint8_t *m, uint32_t len)
 {
@@ -466,6 +470,16 @@ void cl_midi(const uint8_t *m, uint32_t len)
     atomic_fetch_add(&cl_act[ch], 1u);
     pthread_mutex_lock(&midi_lock);
     to_strips((int8_t)(ch + 1u), ty, d1, d2);
+    pthread_mutex_unlock(&midi_lock);
+}
+
+/* the SOUND page's keyboard: a note to one strip, whatever its channel (velocity 0: let go). Any thread. */
+void cl_play(int strip, int note, int velocity)
+{
+    if (!cl_ready || !strip_ok(strip) || note < 0 || note > 127)
+        return;
+    pthread_mutex_lock(&midi_lock);
+    to_strip((uint32_t)strip, velocity > 0 ? 0x90u : 0x80u, (uint32_t)note, (uint32_t)clamp(velocity, 0, 127));
     pthread_mutex_unlock(&midi_lock);
 }
 
