@@ -6,8 +6,8 @@ Move fixed items to **Done**.
 ## Status
 
 Phase 2 (sound on the tablet) written: the Android project in `android/` (see its README) with a plain test
-screen. **Waiting for the user's first build and test** (Kotlin and Gradle are not compiled in the cloud session):
-build errors and the testing checklist below. Next: Phase 3, the real interface.
+screen. Built and tested on the tablet by the user (2026-12-08): every checklist item passed except 6 (a MIDI
+keyboard) and 12 (an output change), not tried yet (away from home). Next: Phase 3, the real interface.
 
 ## Phase 0: assessment of Clipper 1.3.1
 
@@ -138,6 +138,9 @@ interface, 4 refinement from testing.
 
 ## Not verified in the cloud session
 
+- Phase 2 checklist items 6 (USB / Bluetooth MIDI keyboard: channel, program change, bend, mod wheel, sustain) and
+  12 (headphones / USB audio interface plugged in while playing): not tried on the tablet yet.
+- The load figures with four strips playing chords (checklist 5): not reported yet; they decide the voice count.
 - The Android app (`android/`): Kotlin and Gradle never compiled here. `native-lib.cpp` is syntax-checked against
   Oboe 1.9.0's headers with a desktop compiler, and `tests/port/jni_names.py` checks the Kotlin calls against the JNI
   functions; the build files are Tonitor's (which built in December 2026), renamed.
@@ -186,4 +189,5 @@ what happened.
   Oboe stream at 44.1 kHz with resampling and a performance hint, JNI for the whole core interface, the control
   thread with a 10 ms core tick, the state file, "Clipper Synth" MIDI device service, USB / Bluetooth controllers,
   a MIDI parser that passes clock and START / STOP on, the test screen; `tests/port/jni_names.py` in
-  `tests/run_tests.sh`.
+  `tests/run_tests.sh`. Built first time on the user's machine; the test screen's checklist passed on the tablet
+  (6 and 12 not tried yet).
