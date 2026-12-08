@@ -19,6 +19,8 @@ The synth core of the Android app (`android/`, from Phase 2): Clipper's own soun
   nothing), with an octave shift. Pitch bend, mod wheel, pressure, sustain, expression and the firmware's CC map
   act on the strip; a program change picks a sound from the firmware's list by kind (bank: CC 0). MIDI clock and
   START / STOP set the tempo when CLOCK is MIDI.
+- **The screen's keyboard**: a strip on channel `CL_KEYS` (17) hears `cl_keys(note, velocity)` instead of MIDI,
+  routed the same way (octave shift, notes held); several strips may be on it.
 - **Parameters** are published as a list of stable keys (`cl_param_key`: `LEVEL`, `MAC1`, `ARP_MODE`, `E0`…),
   with the firmware's own labels, ranges and value texts (the engine's names for `E0`…`E7`).
 - **State**: a versioned blob of the whole setup and one of a strip's sound (`cl_state_*`, `cl_strip_patch_*`).

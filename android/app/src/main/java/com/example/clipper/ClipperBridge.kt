@@ -8,6 +8,7 @@ package com.example.clipper
 
 object ClipperBridge {
     const val STRIPS = 4
+    const val KEYS = 17                                      // a strip's channel: the screen's keyboard
     const val RATE = 44100
 
     init {
@@ -28,7 +29,8 @@ object ClipperBridge {
     external fun midi(status: Int, data1: Int, data2: Int)
     external fun allNotesOff()                               // control
     external fun reset()                                     // control: everything as at the start (INITIALIZE)
-    external fun midiActivity(channel: Int): Int             // messages seen on a channel (0-15) since start
+    external fun midiActivity(channel: Int): Int             // messages seen on a channel (0-15; 16: the keys) since start
+    external fun keys(note: Int, velocity: Int)              // any thread: the screen's keyboard, to strips on KEYS (velocity 0: off)
 
     // ---- sounds (the names and the bank never change: read them once)
     external fun engines(): Int

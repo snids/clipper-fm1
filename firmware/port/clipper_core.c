@@ -171,13 +171,13 @@ _Static_assert(FS == CL_RATE, "clipper_core.h CL_RATE");
 /* ======================================================================== the port's state */
 static int cl_ready;
 static volatile int cl_running;
-static int8_t cl_ch[NPART];                        /* 1..16, 0 off */
+static int8_t cl_ch[NPART];                        /* 1..16, 0 off, CL_KEYS the screen's keyboard */
 static int8_t cl_oct[NPART];
 static uint8_t cl_held[NPART][128];                /* per strip and incoming note: the note played + 1 */
 static uint8_t cl_bank[NPART];                     /* CC 0: the bank of the next program change */
 static atomic_uint cl_pc_req[NPART];               /* a program change to apply (cl_tick): 1 + bank * 128 + program */
 static atomic_uint cl_chg[NPART], cl_mchg;
-static atomic_uint cl_act[16];
+static atomic_uint cl_act[17];                     /* (16: the screen's keyboard) */
 static int32_t cl_blk[2u * CTL];
 static uint32_t cl_blk_pos = CTL;
 static uint32_t cl_ms_frac;
@@ -398,30 +398,12 @@ static void strip_release(uint32_t s)              /* (midi_lock held) every not
         }
 }
 
-void cl_midi(const uint8_t *m, uint32_t len)
+/* (midi_lock held) a channel message to every strip listening on `match` (a channel 1..16, or CL_KEYS) */
+static void to_strips(int8_t match, uint32_t ty, uint32_t d1, uint32_t d2)
 {
-    uint32_t st, ty, ch, d1, d2, s;
-    if (!cl_ready || !m || !len)
-        return;
-    st = m[0];
-    if (st >= 0xF8u) {                             /* clock, START, CONTINUE, STOP */
-        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {
-            pthread_mutex_lock(&midi_lock);
-            q_push(0xFu | st << 8);
-            pthread_mutex_unlock(&midi_lock);
-        }
-        return;
-    }
-    if (st < 0x80u || st >= 0xF0u)
-        return;                                    /* (SysEx, system common: none taken) */
-    ty = st & 0xF0u;
-    ch = st & 15u;
-    d1 = len > 1u ? m[1] & 127u : 0u;
-    d2 = len > 2u ? m[2] & 127u : 0u;
-    atomic_fetch_add(&cl_act[ch], 1u);
-    pthread_mutex_lock(&midi_lock);
+    uint32_t s;
     for (s = 0; s < NPART; s++) {
-        if (cl_ch[s] != (int8_t)(ch + 1u))
+        if (cl_ch[s] != match)
             continue;
         if (ty == 0x90u && !d2)
             ty = 0x80u;                            /* (velocity 0: a note-off) */
@@ -459,6 +441,42 @@ void cl_midi(const uint8_t *m, uint32_t len)
             break;
         }
     }
+}
+
+void cl_midi(const uint8_t *m, uint32_t len)
+{
+    uint32_t st, ty, ch, d1, d2;
+    if (!cl_ready || !m || !len)
+        return;
+    st = m[0];
+    if (st >= 0xF8u) {                             /* clock, START, CONTINUE, STOP */
+        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {
+            pthread_mutex_lock(&midi_lock);
+            q_push(0xFu | st << 8);
+            pthread_mutex_unlock(&midi_lock);
+        }
+        return;
+    }
+    if (st < 0x80u || st >= 0xF0u)
+        return;                                    /* (SysEx, system common: none taken) */
+    ty = st & 0xF0u;
+    ch = st & 15u;
+    d1 = len > 1u ? m[1] & 127u : 0u;
+    d2 = len > 2u ? m[2] & 127u : 0u;
+    atomic_fetch_add(&cl_act[ch], 1u);
+    pthread_mutex_lock(&midi_lock);
+    to_strips((int8_t)(ch + 1u), ty, d1, d2);
+    pthread_mutex_unlock(&midi_lock);
+}
+
+/* the screen's keyboard: a note to every strip on CL_KEYS (velocity 0: let go). Any thread, as cl_midi. */
+void cl_keys(int note, int velocity)
+{
+    if (!cl_ready || note < 0 || note > 127)
+        return;
+    atomic_fetch_add(&cl_act[16], 1u);
+    pthread_mutex_lock(&midi_lock);
+    to_strips(CL_KEYS, velocity > 0 ? 0x90u : 0x80u, (uint32_t)note, (uint32_t)clamp(velocity, 0, 127));
     pthread_mutex_unlock(&midi_lock);
 }
 
@@ -505,7 +523,7 @@ void cl_all_notes_off(void)
     pthread_mutex_unlock(&ctl_lock);
 }
 
-uint32_t cl_midi_activity(int c) { return c >= 0 && c < 16 ? atomic_load(&cl_act[c]) : 0u; }
+uint32_t cl_midi_activity(int c) { return c >= 0 && c <= 16 ? atomic_load(&cl_act[c]) : 0u; }
 
 /* ======================================================================== sounds */
 int cl_engines(void) { return NENGINES; }
@@ -568,7 +586,7 @@ void cl_set_channel(int s, int ch)
         return;
     pthread_mutex_lock(&midi_lock);
     strip_release((uint32_t)s);                    /* (what it held from the old channel) */
-    cl_ch[s] = (int8_t)clamp(ch, 0, 16);
+    cl_ch[s] = (int8_t)clamp(ch, 0, CL_KEYS);
     pthread_mutex_unlock(&midi_lock);
     bump(s);
 }
@@ -943,7 +961,7 @@ static void rec_get(int s, const uint8_t *b, int keep_routing)
     if (!keep_routing) {
         pthread_mutex_lock(&midi_lock);
         strip_release((uint32_t)s);
-        cl_ch[s] = (int8_t)clamp(ch, 0, 16);
+        cl_ch[s] = (int8_t)clamp(ch, 0, CL_KEYS);
         cl_oct[s] = (int8_t)clamp(oc, -3, 3);
         pthread_mutex_unlock(&midi_lock);
     }

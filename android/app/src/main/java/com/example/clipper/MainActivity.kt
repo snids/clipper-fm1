@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MainActivity.kt
-// The screen: a top bar (pages, volume, all notes off) over page 1 (the four strips), page 2 (the chosen strip's
+// The screen: a top bar (pages, volume, all notes off) over page 1 (the four strips and the keyboard), page 2 (the chosen strip's
 // sound), page 3 (its effects and the master effects), page 4 (the master and the monitor) or page 5 (patches). It follows the synth: whatever changes a
 // setting (the screen, a MIDI CC, a program change, a loaded patch) shows within a tenth of a second.
 package com.example.clipper
@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var outputs: Outputs
     private lateinit var volume: ParamControl
     private lateinit var pageStrips: LinearLayout
+    private lateinit var keyboard: Keyboard
     private lateinit var pageSound: SoundPage
     private lateinit var pageEffects: EffectsPage
     private lateinit var pageMaster: MasterPage
@@ -115,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        keyboard.releaseAll()
         handler.removeCallbacks(refresh)
         outputs.stop()
         midiInput.stop()
@@ -144,14 +146,19 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildTopBar())
 
         val pages = FrameLayout(this)
-        pageStrips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pageStrips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for (i in 0 until ClipperBridge.STRIPS) {
             val card = StripCard(this, i) { s -> select(s) }
             cards.add(card)
-            pageStrips.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            cardRow.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
         }
+        pageStrips.addView(cardRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        keyboard = Keyboard(this)
+        pageStrips.addView(keyboard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), 0) })
         pageSound = SoundPage(this) { s -> select(s) }
         pageEffects = EffectsPage(this) { s -> select(s) }
         pageMaster = MasterPage(this, outputs)
@@ -189,6 +196,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPage(n: Int) {
         page = n
+        if (n != 0) keyboard.releaseAll()
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageSound.visibility = if (n == 1) View.VISIBLE else View.GONE
         pageEffects.visibility = if (n == 2) View.VISIBLE else View.GONE
@@ -216,6 +224,7 @@ class MainActivity : AppCompatActivity() {
     private fun readStrip(i: Int) {
         Engine.post({ StripModel.read(i) }) { m ->
             models[i] = m
+            keyboard.showStrips(models.indices.filter { models[it]?.channel == ClipperBridge.KEYS }.toIntArray())
             cards[i].show(m)
             pageSound.show(m)
             pageEffects.show(m)

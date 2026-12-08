@@ -59,8 +59,12 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         // number, channel, activity, octave
         val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(number, LayoutParams(context.dp(40), LayoutParams.WRAP_CONTENT))
-        channel.choices = listOf("CH OFF") + (1..16).map { "CH $it" }
-        channel.onChoose = { i -> Engine.post { ClipperBridge.setChannel(strip, i) } }
+        // KEYS (the keyboard below the strips), OFF, then MIDI channels 1-16
+        channel.choices = listOf("KEYS", "CH OFF") + (1..16).map { "CH $it" }
+        channel.onChoose = { i ->
+            val ch = if (i == 0) ClipperBridge.KEYS else i - 1
+            Engine.post { ClipperBridge.setChannel(strip, ch) }
+        }
         head.addView(channel)
         head.addView(activity.apply { setPadding(context.dp(6), 0, 0, 0) })
         head.addView(View(context), LayoutParams(0, 1, 1f))
@@ -183,7 +187,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     fun show(m: StripModel) {
         model = m
         val c = catalogue ?: return
-        channel.show(m.channel.coerceIn(0, 16))
+        channel.show(if (m.channel == ClipperBridge.KEYS) 0 else m.channel.coerceIn(0, 16) + 1)
         octave.text = signed(m.octave)
         engine.show(m.engine)
         sound.choices = c.presetNames.getOrElse(m.engine) { emptyList() }
@@ -203,7 +207,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         meter.level = meterFraction
         voices.text = if (voiceCount == 1) "1 voice" else "$voiceCount voices"
         val ch = model?.channel ?: 0
-        val n = if (ch in 1..16) ClipperBridge.midiActivity(ch - 1) else activitySeen
+        val n = if (ch in 1..16 || ch == ClipperBridge.KEYS) ClipperBridge.midiActivity(ch - 1) else activitySeen
         if (n != activitySeen) {
             activitySeen = n
             activityAt = now

@@ -196,6 +196,9 @@ JNI(void, midi)(JNIEnv *, jobject, jint status, jint data1, jint data2) {
     cl_midi(m, data1 < 0 ? 1u : (data2 < 0 ? 2u : 3u));
 }
 
+// The screen's keyboard: a note to the strips whose channel is KEYS (velocity 0: let go).
+JNI(void, keys)(JNIEnv *, jobject, jint note, jint velocity) { cl_keys(note, velocity); }
+
 JNI(void, allNotesOff)(JNIEnv *, jobject) { cl_all_notes_off(); }
 JNI(void, reset)(JNIEnv *, jobject) { cl_reset(); }
 JNI(jint, midiActivity)(JNIEnv *, jobject, jint ch) { return static_cast<jint>(cl_midi_activity(ch)); }

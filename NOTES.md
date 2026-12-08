@@ -6,7 +6,7 @@ Move fixed items to **Done**.
 ## Status
 
 Phase 3 (the real interface): built and tested by the user (first and second rounds: all passed). Third round
-written from their notes (EFFECTS as two rows of tall faders, the matrix's source menu). **Waiting for the user's
+written from their notes (EFFECTS as two rows of tall faders, the matrix's source menu, a keyboard on STRIPS). **Waiting for the user's
 build and test** (checklist below). Next: Phase 4, refinement from testing, user
 samples and wavetables, WAV recording.
 
@@ -167,11 +167,15 @@ interface, 4 refinement from testing.
 Phase 3, third round (also in `android/README.md`). For anything that fails: what you did, what you expected,
 what happened.
 
-1. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
+1. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
+   pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
+   strip on KEYS does not hear MIDI. Chords; OCTAVE and VELOCITY; the strip's own OCT still applies; the line at the
+   right names the strips on KEYS. A pad held while the octave changes lets go of its note.
+2. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
-2. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
+3. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
    choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
-3. At home: a MIDI keyboard; a USB audio interface chosen, unplugged and plugged back while playing.
+4. At home: a MIDI keyboard; a USB audio interface chosen, unplugged and plugged back while playing.
 
 ## Done
 
@@ -202,7 +206,8 @@ what happened.
 - Phase 3, second round: passed on the tablet.
 - Phase 3, third round: EFFECTS as two rows of tall faders (`ParamPanel(vertical = true)`, `ParamControl` `tall`:
   value above, a menu for named values); the matrix's SRC menu without SEQ1-4 (shown still if a slot holds one) and
-  LFO3 after LFO2. Tuning kept (the user asked its use: matching other instruments, historical and maqam scales).
+  LFO3 after LFO2; the keyboard on STRIPS (`Keyboard.kt`; the core's channel `CL_KEYS` and `cl_keys`, routed as
+  MIDI is through `to_strips`, its activity at `cl_midi_activity(16)`; checked in `clipper_cli check`). Tuning kept (the user asked its use: matching other instruments, historical and maqam scales).
 - Voices: 32 (8 per strip) confirmed on the tablet: under 20 % load with four strips holding big chords (16 voices
   had measured 13 %, peak 15 %). Desktop costs per engine for reference (16 voices, four strips of one engine):
   HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under 1.3 %.

@@ -9,14 +9,16 @@ at first). The sound is the firmware's own code, compiled from `../firmware` (se
 
 **Top bar:** the pages, VOLUME, ALL OFF.
 
-**Page 1, STRIPS:** the four strips. Each has its number (tap it: the strip the SOUND and PATCHES pages show), MIDI
-channel (CH OFF, CH 1-16) with a light that flashes when MIDI arrives on it, octave − / +; ENGINE (23) and SOUND
+**Page 1, STRIPS:** the four strips and, below them, the keyboard. Each strip has its number (tap it: the strip the
+SOUND and PATCHES pages show), its channel (KEYS: the keyboard below, not MIDI; CH OFF; CH 1-16) with a light that flashes when MIDI arrives on it, octave − / +; ENGINE (23) and SOUND
 (that engine's sounds, ◀ ▶ to step); **SOUNDS BY KIND**: every factory sound grouped as on the FM-1 (BASS, KEYS,
 PAD ...), choosing engine and sound together; **MUTE**, the arpeggiator (ARP: OFF, UP, DN ... TURNG) and its
 **HOLD**; then eight faders: the four macros (BRITE TIMBR MOTN SPACE), two effects (**FX** switches between filter /
 drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
-finger and its value.
+finger and its value. **KEYS:** two rows of pads, an octave each (the higher on top), after MidiSeq's: OCTAVE − / +
+moves both rows, VELOCITY − / + sets how hard the pads play; it plays every strip whose channel is KEYS (several:
+layered), and says which.
 
 **Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts:
 - **VOICE:** the engine's own eight values, with its names (HYBRID's CUT RES FENV PTCH ...) and **RESET** (back to
@@ -72,11 +74,15 @@ paste it into the chat.
 The same list is in `NOTES.md` at the top of the repository. For anything that fails: what you did, what you
 expected, what happened.
 
-1. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
+1. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
+   pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
+   strip on KEYS does not hear MIDI. Chords (several pads at once); OCTAVE and VELOCITY; the strip's own OCT still
+   applies; the line at the right names the strips on KEYS. A pad held while the octave changes lets go of its note.
+2. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
-2. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
+3. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
    choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
-3. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
+4. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing.
 
 ## What is where
@@ -91,6 +97,7 @@ expected, what happened.
 | `MidiInputManager.kt`, `MidiParser.kt` | MIDI controllers, and turning MIDI bytes into messages (MIDI clock passed on) |
 | `MidiMonitor.kt` | the MIDI coming in, for the screen |
 | `MainActivity.kt` | the screen: the top bar, the four pages, and following the synth |
+| `Keyboard.kt` | the keyboard under the strips (plays the strips on KEYS) |
 | `StripCard.kt`, `SoundPage.kt`, `EffectsPage.kt`, `MasterPage.kt`, `PatchPage.kt` | page 1's strips, pages 2 to 5 |
 | `Controls.kt` | a control for any parameter, built from the core's list (fader or menu, readout) |
 | `Params.kt` | what the screen reads: the sound catalogue, a strip's and the master's state, full names |

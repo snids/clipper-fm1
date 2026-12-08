@@ -31,7 +31,8 @@ void cl_tick(void);              /* every ~10 ms on the control thread: wavetabl
 void cl_midi(const uint8_t *msg, uint32_t len);
 void cl_all_notes_off(void);
 void cl_reset(void);             /* control: everything as at the start (sounds, channels, master) */
-uint32_t cl_midi_activity(int channel);   /* messages seen on a channel (0..15) since start, for lights */
+uint32_t cl_midi_activity(int channel);   /* messages seen on a channel (0..15; 16: the keys) since start, for lights */
+void cl_keys(int note, int velocity);     /* the screen's keyboard: to the strips on CL_KEYS (velocity 0: off); any thread */
 
 /* ---- strips: engine and sound */
 int cl_engines(void);                            /* 23 */
@@ -50,7 +51,8 @@ void cl_set_sound(int strip, int e, int p);      /* engine and sound together */
 void cl_engine_reset(int strip);                 /* the engine's values (E0-E7) back to the sound's own */
 
 /* ---- strips: MIDI */
-int cl_channel(int strip);                       /* 1..16, 0 = off */
+#define CL_KEYS 17                               /* a strip's channel: the screen's keyboard (not MIDI) */
+int cl_channel(int strip);                       /* 1..16, 0 = off, CL_KEYS */
 void cl_set_channel(int strip, int ch);
 int cl_octave(int strip);                        /* -3..3 */
 void cl_set_octave(int strip, int oct);

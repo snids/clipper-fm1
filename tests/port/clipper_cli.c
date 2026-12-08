@@ -267,6 +267,34 @@ static void check_routing(void)
     midi3(0x82, 60, 0);
     routing_default();
     quiet();
+    /* the screen's keyboard: strips on KEYS play it (two at once), MIDI does not reach them, others do not hear it */
+    {
+        uint32_t act = cl_midi_activity(16);
+        cl_set_channel(1, CL_KEYS);
+        cl_set_channel(3, CL_KEYS);
+        for (k = 0; k < CL_STRIPS; k++)
+            cl_meter(k);
+        cl_keys(60, 100);
+        render(0.3, 0);
+        {
+            int32_t a = cl_meter(0), b = cl_meter(1), c = cl_meter(2), d = cl_meter(3);
+            check(a < 30 && b > 300 && c < 30 && d > 300 && cl_channel(1) == CL_KEYS && cl_midi_activity(16) == act + 1u,
+                  "the keys play the strips on KEYS (2 and 4: %d %d) and no other (1 and 3: %d %d)", b, d, a, c);
+        }
+        cl_keys(60, 0);
+        quiet();
+        render(0.5, 0);
+        for (k = 0; k < CL_STRIPS; k++)
+            cl_meter(k);
+        midi3(0x91, 60, 100);
+        render(0.3, 0);
+        check(cl_meter(1) < 30, "a strip on KEYS does not answer MIDI on its old channel (%d)", cl_meter(1));
+        midi3(0x81, 60, 0);
+        cl_set_channel(1, 99);
+        check(cl_channel(1) == CL_KEYS, "a channel past KEYS is KEYS");
+        routing_default();
+        quiet();
+    }
 }
 
 static double pitch_of(int strip, int oct)         /* zero crossings a second of a held note */
