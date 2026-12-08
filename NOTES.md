@@ -90,6 +90,12 @@ MIDI clock from MidiSeq sets the tempo (delay times, synced LFOs); a BPM setting
 LEGATO / UNISON / UNI2 / UNI4), glide, spread, vintage, tunings, the master effects (chorus, delay MONO / PING /
 TAPE, ROOM / PLATE / HALL / SHIMMER reverbs, EQ, COMP, DJ filter, DUST, limiter).
 
+**Arpeggiator (kept, the user's choice):** one per strip, the firmware's own (`seq.c` `arp_tick`: 15 modes with
+TURNG, RATE, OCT, GATE, swing, probability, HOLD, ORDER, SPICE / DICE / LOOP). The synth build runs it for track 1
+only (`seq.c`: `CLIPPER_SYNTH ? 1u : NPART`): a hook runs it for every strip. It follows MidiSeq's MIDI clock and
+START / STOP (`mclk_*`, already in `seq.c`), else free at the app's BPM. Controls on the SOUND page and an ARP
+on / off and HOLD on each strip card. The preset's own arp settings load with the sound, as on the FM-1.
+
 **User samples and wavetables (kept, at the user's request):** the four user slots, as on the FM-1 (SAMPLE and
 GRAIN's USR1..4, WAVE's USR1..4). The app imports WAV files from the tablet (file picker), converts them to the
 firmware's slot format (the editor's / `tools/fm1_sample_upload.py`'s conversion, ported) and hands the core a RAM
@@ -100,7 +106,7 @@ make the tablet a USB audio device. What the app offers instead: playing out thr
 into the tablet (Oboe uses it as the output; an output picker on the MONITOR page, the user's choice), and recording the master output
 to a WAV file in app storage.
 
-**Dropped:** step sequencer, arpeggiator (pending the user's decision), chords / scales on the keys, song / arranger,
+**Dropped:** step sequencer, chords / scales on the keys, song / arranger,
 drum machine, SLICE, the web editor protocol, UNDO / COMPARE (the app has patches instead).
 
 **UI (blueprint section 8).**
