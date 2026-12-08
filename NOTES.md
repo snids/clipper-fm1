@@ -5,9 +5,9 @@ Move fixed items to **Done**.
 
 ## Status
 
-Phase 2 (sound on the tablet) written: the Android project in `android/` (see its README) with a plain test
-screen. Built and tested on the tablet by the user (2026-12-08): every checklist item passed except 6 (a MIDI
-keyboard) and 12 (an output change), not tried yet (away from home). Next: Phase 3, the real interface.
+Phase 3 (the real interface) written: STRIPS, SOUND, MASTER · MONITOR (with the audio output picker), PATCHES;
+32 voices. **Waiting for the user's build and test** (checklist below). Next: Phase 4, refinement from testing, user
+samples and wavetables, WAV recording.
 
 ## Phase 0: assessment of Clipper 1.3.1
 
@@ -140,7 +140,10 @@ interface, 4 refinement from testing.
 
 - Phase 2 checklist items 6 (USB / Bluetooth MIDI keyboard: channel, program change, bend, mod wheel, sustain) and
   12 (headphones / USB audio interface plugged in while playing): not tried on the tablet yet.
-- The load figures with four strips playing chords (checklist 5): not reported yet; they decide the voice count.
+- Load with all 32 voices on the tablet (phase 3 checklist 7): not measured yet. Desktop costs per engine (16 voices,
+  four strips of one engine): HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under
+  1.3 %, ANALOG / LOFI / VPS about 0.4 %.
+- The phase 3 Kotlin (pages, controls, outputs, patches) has not been compiled anywhere yet.
 - The Android app (`android/`): Kotlin and Gradle never compiled here. `native-lib.cpp` is syntax-checked against
   Oboe 1.9.0's headers with a desktop compiler, and `tests/port/jni_names.py` checks the Kotlin calls against the JNI
   functions; the build files are Tonitor's (which built in December 2026), renamed.
@@ -157,25 +160,21 @@ interface, 4 refinement from testing.
 
 ## Testing checklist
 
-Phase 2 (the test screen; also in `android/README.md`). For anything that fails: what you did, what you expected,
-what happened.
+Phase 3 (also in `android/README.md`). For anything that fails: what you did, what you expected, what happened.
 
-1. The app opens full screen, four strips side by side; the status line says the audio rate and the load.
-2. HOLD C4 on each strip plays its default sound (1 HYBRID, 2 DIGITAL, 3 JUNO, 4 ACID); the meter moves; voices
-   count up and down.
-3. ENGINE: choose a few engines on a strip; each plays its first sound. SOUND: step through an engine's sounds.
-4. BROWSE BY KIND: choose a sound from another engine; the strip's ENGINE and SOUND follow.
-5. HOLD CHORD on all four strips at once: the **load** and **peak** in the status line, and any crackle (decides the
-   voice count: now 8 per strip, 16 at once).
-6. A USB or Bluetooth MIDI keyboard: listed in the status line; plays the strip on its channel (the light flashes);
-   program change and CC 0 pick sounds; pitch bend, mod wheel, sustain.
-7. MidiSeq: "Clipper Synth" is a MIDI device; channels 1-4 play strips 1-4; arpeggiated sounds follow its clock and
-   START / STOP.
-8. Octave − / +: notes move by octaves; a note held across a change still stops.
-9. Two strips on one channel both play; CH OFF: silent to MIDI.
-10. MidiSeq in front, screen off and on: the sound continues.
-11. Close the app and open it again: sounds, channels and levels come back.
-12. Unplug / plug headphones or a USB audio interface while playing: the sound follows the output.
+1. STRIPS: the four cards fit (nothing cut off or overlapping); ENGINE, SOUND, ◀ ▶ and SOUNDS BY KIND change the
+   sound; the faders' labels and readout make sense; double-tap resets.
+2. FX: each press switches the two effect faders (filter / drive, chorus / delay, reverb / insert) and they act.
+3. MUTE silences the strip. ARP UP with a chord held: arpeggiates; HOLD keeps it going; follows MidiSeq's clock.
+4. SOUND: STRIP 1-4 switch; VOICE, MOD and ARP · INSERT show that strip; the ENGINE panel's names follow the engine;
+   values change the sound; the readout names them.
+5. MOD: LFO1 → PITCH in slot 1 with an amount: vibrato.
+6. MASTER: volume, delay / reverb / chorus, EQ, DJ filter, DUST act; CLOCK MIDI follows MidiSeq, INT uses TEMPO.
+7. MONITOR: MIDI lights; load and peak with all four strips holding big chords (32 voices); any crackle.
+8. PATCHES: save / load a strip (keeps the target's channel), save / load a setup, rename, delete.
+9. A CC from MidiSeq or a controller moves the fader on screen (CC 16-19 macros, 7 level, 10 pan).
+10. At home: a MIDI keyboard (phase 2 item 6); a USB audio interface chosen under AUDIO OUTPUT, unplugged and
+    plugged back while playing (phase 2 item 12).
 
 ## Done
 
@@ -191,3 +190,9 @@ what happened.
   a MIDI parser that passes clock and START / STOP on, the test screen; `tests/port/jni_names.py` in
   `tests/run_tests.sh`. Built first time on the user's machine; the test screen's checklist passed on the tablet
   (6 and 12 not tried yet).
+- Phase 3: the four pages (`StripCard`, `SoundPage` with the 12-slot matrix, `MasterPage` with the monitor and the
+  output picker, `PatchPage` / `Patches` after Tonitor's), controls built from the core's parameter list
+  (`Controls.kt`: fader or menu by what the core publishes, readout with full names), `Outputs.kt` and
+  `setOutput` / `deviceId` in `native-lib.cpp` (the chosen output, else Android's), a second read of a strip after
+  each change (a MIDI CC lands in the render a block later); `VOICE_BUDGET` 32 after the tablet's 13 % load (15 %
+  peak) with 16.

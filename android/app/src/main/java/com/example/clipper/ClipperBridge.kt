@@ -19,6 +19,8 @@ object ClipperBridge {
     external fun stop()                                      // control
     external fun isRunning(): Boolean
     external fun deviceRate(): Int
+    external fun deviceId(): Int                             // the output playing (AudioDeviceInfo id), 0 none
+    external fun setOutput(device: Int)                      // control: the output to play on, 0 Android's choice
     external fun burst(): Int
     external fun tick()                                      // control, every 10 ms: wavetables, program changes
 

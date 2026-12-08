@@ -13,7 +13,7 @@ The synth core of the Android app (`android/`, from Phase 2): Clipper's own soun
 ## What it is
 
 - **Four strips**, each one of the firmware's synth parts: its own engine (23), factory sound (407), voices
-  (8 each, 16 at once in all), effects chain, sends, modulation and **arpeggiator**. The master effects (chorus,
+  (8 each, up to 32 at once), effects chain, sends, modulation and **arpeggiator**. The master effects (chorus,
   delay, reverbs, EQ, compressor, DJ filter, DUST, limiter) are shared, as on the FM-1.
 - **MIDI**: each strip listens on its own channel (several strips may share one, a channel 0 strip hears
   nothing), with an octave shift. Pitch bend, mod wheel, pressure, sustain, expression and the firmware's CC map
@@ -44,7 +44,7 @@ The firmware is changed only through `#ifndef` hooks whose default is the FM-1's
 | --- | --- | --- |
 | `NPART` | 3 | 4 (strips; `NTRK` = `NPART` + 1, the drum track unused) |
 | `PORT_STRIPS` | 0 | 1: every part sounds (MUTE only), channel k plays part k (`seq.c midi_track`), each part its own controllers (`ctl_part`), no layer, every part's arpeggiator runs |
-| `VOICE_BUDGET` | `NVOICE` | 16 (voices at once, all strips) |
+| `VOICE_BUDGET` | `NVOICE` | 32 (voices at once, all strips: every strip its 8; the tablet measured 13 % load with 16) |
 | `WT_CACHES` | 1 | 4: WAVE's band-limited tables, one per strip (`eng_wave.c`) |
 | `RING_PUBLISH` / `RING_ACQUIRE` | compiler barrier / nothing | real fences (the MIDI queue, patch and fade hand-offs, WAVE's tables) |
 

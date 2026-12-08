@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SoundPage.kt
+// Page 2, SOUND: everything about the chosen strip's sound, in three parts.
+//   VOICE: the engine's own eight values (its names), the envelope, filter and voice, macros and sends
+//   MOD: LFO 1, 2 and 3, envelope 2, and the twelve-slot modulation matrix
+//   ARP · INSERT: the arpeggiator, the insert effect, the modulation sequencer's settings
+package com.example.clipper
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+
+@SuppressLint("ViewConstructor")
+class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
+    private var strip = 0
+    private var catalogue: Catalogue? = null
+    private val send = stripSend { strip }
+    private val readout = context.text("", 15f, Color.WHITE)
+    private val title = context.text("", 15f, Color.WHITE, bold = true)
+    private val stripTabs = Tabs(context, (1..ClipperBridge.STRIPS).map { "STRIP $it" }, 14f, STRIP_COLOURS) { onSelect(it) }
+    private val partTabs = Tabs(context, listOf("VOICE", "MOD", "ARP · INSERT"), 14f) { showPart(it) }
+    private val panels = ArrayList<ParamPanel>()
+    private val parts = ArrayList<View>()
+    private lateinit var matrixPanel: MatrixPanel
+
+    private fun panel(name: String, vararg keys: Pair<String, String?>): ParamPanel =
+        ParamPanel(context, name, keys.toList(), Color.WHITE, { t -> readout.text = t ?: "" }, send) { k ->
+            catalogue?.p(k) ?: -1
+        }.also { panels.add(it) }
+
+    private fun k(key: String, caption: String? = null) = key to caption
+
+    init {
+        orientation = VERTICAL
+        val top = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        stripTabs.views.forEach { top.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = context.dp(6) }) }
+        top.addView(title.apply { setPadding(context.dp(12), 0, context.dp(12), 0) })
+        top.addView(View(context), LayoutParams(0, 1, 1f))
+        partTabs.views.forEach { top.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dp(6) }) }
+        addView(top)
+        addView(readout.apply { setPadding(context.dp(4), context.dp(4), 0, context.dp(4)) })
+
+        // VOICE
+        val engine = panel("ENGINE", k("E0"), k("E1"), k("E2"), k("E3"), k("E4"), k("E5"), k("E6"), k("E7"))
+        val env = panel("ENVELOPE", k("ATK", "ATTACK"), k("DEC", "DECAY"), k("SUS", "SUSTAIN"), k("REL", "RELEASE"),
+            k("ENV_FLT", "→ FILTER"), k("ENV_PIT", "→ PITCH"), k("ENV_SHP", "→ SHAPE"), k("VEL_FLT", "VELOCITY → FILT"))
+        val voice = panel("FILTER · VOICE", k("FILTER", "FILTER"), k("FMODEL", "MODEL"), k("VOICE", "VOICE MODE"),
+            k("GLIDE", "GLIDE"), k("GLIDE_MODE", "GLIDE MODE"), k("PRIO", "PRIORITY"), k("ALLOC", "ALLOCATION"),
+            k("DETUNE", "DETUNE"), k("SPREAD", "SPREAD"), k("VINTAGE", "VINTAGE"), k("MW_DST", "MOD WHEEL →"),
+            k("AT_DST", "PRESSURE →"))
+        val macros = panel("MACROS · SENDS", k("MAC1"), k("MAC2"), k("MAC3"), k("MAC4"), k("DIST", "DRIVE"),
+            k("CHORUS", "CHORUS"), k("DELAY", "DELAY"), k("REVERB", "REVERB"), k("LEVEL", "LEVEL"), k("PAN", "PAN"))
+        parts.add(columns(listOf(engine), listOf(env), listOf(voice), listOf(macros)))
+
+        // MOD
+        val lfo1 = panel("LFO 1", k("LFO_RATE", "RATE"), k("LFO_WAVE", "WAVE"), k("LFO_PHASE", "PHASE"),
+            k("LFO_FADE", "FADE IN"), k("LFO_PIT", "→ PITCH"), k("LFO_FLT", "→ FILTER"), k("LFO_SHP", "→ SHAPE"),
+            k("LFO_AMP", "→ LEVEL"))
+        val lfo23 = panel("LFO 2 · LFO 3", k("L2_RATE", "2 RATE"), k("L2_WAVE", "2 WAVE"), k("L2_MODE", "2 MODE"),
+            k("L3_RATE", "3 RATE"), k("L3_WAVE", "3 WAVE"), k("L3_MODE", "3 MODE"))
+        val env2 = panel("ENVELOPE 2", k("E2_ATK", "ATTACK"), k("E2_DEC", "DECAY"), k("E2_SUS", "SUSTAIN"),
+            k("E2_REL", "RELEASE"), k("E2_LOOP", "LOOP"))
+        val matrix = MatrixPanel(context, { t -> readout.text = t ?: "" }, send) { key -> catalogue?.p(key) ?: -1 }
+        parts.add(columns(listOf(lfo1), listOf(lfo23, env2), listOf(matrix), weights = floatArrayOf(1f, 1f, 2f)))
+
+        // ARP · INSERT
+        val arp = panel("ARPEGGIATOR", k("ARP_MODE", "MODE"), k("ARP_RATE", "RATE"), k("ARP_OCT", "OCTAVES"),
+            k("ARP_GATE", "GATE"), k("ARP_SWING", "SWING"), k("ARP_PROB", "PROBABILITY"), k("ARP_HOLD", "HOLD"),
+            k("ARP_ORDER", "ORDER"), k("SPICE", "SPICE"), k("DICE", "DICE"), k("ARP_LOOP", "LOOP"))
+        val insert = panel("INSERT", k("INS_TYPE", "TYPE"), k("INS_A", "A"), k("INS_B", "B"), k("INS_C", "C"),
+            k("INS_MIX", "MIX"))
+        val mseq = panel("MOD SEQUENCER", k("MS_RATE", "RATE"), k("MS_LEN", "LENGTH"), k("MS_SMTH", "SMOOTH"),
+            k("MS_START", "START"))
+        parts.add(columns(listOf(arp), listOf(insert, mseq), listOf(), listOf()))
+
+        val frame = FrameLayout(context)
+        parts.forEach { frame.addView(it) }
+        addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        matrixPanel = matrix
+        showPart(0)
+    }
+
+    // Columns of panels, each column scrolling on its own if the screen is short.
+    private fun columns(vararg cols: List<View>, weights: FloatArray? = null): View {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+        cols.forEachIndexed { i, col ->
+            val box = LinearLayout(context).apply { orientation = VERTICAL }
+            col.forEach { p ->
+                box.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = context.dp(8)
+                })
+            }
+            val scroll = ScrollView(context).apply { addView(box) }
+            row.addView(scroll, LayoutParams(0, LayoutParams.MATCH_PARENT, weights?.getOrNull(i) ?: 1f).apply {
+                setMargins(context.dp(4), 0, context.dp(4), 0)
+            })
+        }
+        return row
+    }
+
+    private fun showPart(n: Int) {
+        parts.forEachIndexed { i, v -> v.visibility = if (i == n) View.VISIBLE else View.GONE }
+        partTabs.show(n)
+    }
+
+    fun setCatalogue(c: Catalogue) {
+        catalogue = c
+        panels.forEach { it.resolve() }
+        matrixPanel.resolve()
+    }
+
+    fun select(i: Int) {
+        strip = i
+        stripTabs.show(i)
+        readout.text = ""
+    }
+
+    fun show(m: StripModel) {
+        if (m.strip != strip) return
+        val c = catalogue ?: return
+        title.text = "${c.engineName(m.engine)} · ${c.presetNames.getOrNull(m.engine)?.getOrNull(m.preset) ?: ""}"
+        title.setTextColor(STRIP_COLOURS[strip])
+        panels.forEach { it.show(m.params) }
+        matrixPanel.show(m.params)
+    }
+}
+
+// The modulation matrix: twelve slots, each a source, a destination and an amount (as the FM-1's MOD page).
+@SuppressLint("ViewConstructor")
+class MatrixPanel(
+    context: Context,
+    readout: (String?) -> Unit,
+    private val send: Send,
+    private val find: (String) -> Int,
+) : LinearLayout(context) {
+    private val slots = 12
+    private val src = List(slots) { ChoiceButton(context, 13f) }
+    private val dst = List(slots) { ChoiceButton(context, 13f) }
+    private val amt = List(slots) { ParamControl(context, false, Color.WHITE, readout, send) }
+    private val srcIndex = IntArray(slots) { -1 }
+    private val dstIndex = IntArray(slots) { -1 }
+    private val srcMin = IntArray(slots)
+    private val dstMin = IntArray(slots)
+
+    init {
+        orientation = VERTICAL
+        background = rounded(PANEL, context.dp(6).toFloat())
+        setPadding(context.dp(10), context.dp(6), context.dp(10), context.dp(8))
+        addView(context.text("MODULATION MATRIX  (source → destination, amount)", 13f, Color.WHITE, bold = true).apply {
+            setPadding(0, 0, 0, context.dp(4))
+        })
+        for (j in 0 until slots) {
+            val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(context.text("${j + 1}", 13f, TEXT_DIM), LayoutParams(context.dp(24), LayoutParams.WRAP_CONTENT))
+            row.addView(src[j], LayoutParams(context.dp(96), LayoutParams.WRAP_CONTENT))
+            row.addView(context.text("→", 13f, TEXT_DIM).apply { setPadding(context.dp(6), 0, context.dp(6), 0) })
+            row.addView(dst[j], LayoutParams(context.dp(96), LayoutParams.WRAP_CONTENT))
+            row.addView(amt[j], LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = context.dp(8) })
+            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(2) })
+            src[j].onChoose = { i -> if (srcIndex[j] >= 0) { src[j].show(i); send(srcIndex[j], srcMin[j] + i) { } } }
+            dst[j].onChoose = { i -> if (dstIndex[j] >= 0) { dst[j].show(i); send(dstIndex[j], dstMin[j] + i) { } } }
+        }
+    }
+
+    fun resolve() {
+        for (j in 0 until slots) {
+            val n = j + 1
+            srcIndex[j] = find("M${n}_SRC")
+            dstIndex[j] = find("M${n}_DST")
+            amt[j].bind(find("M${n}_AMT"), "M${n}_AMT", "AMOUNT")
+        }
+    }
+
+    fun show(params: List<ParamState>) {
+        for (j in 0 until slots) {
+            params.getOrNull(srcIndex[j])?.let { p -> choose(src[j], p); srcMin[j] = p.min }
+            params.getOrNull(dstIndex[j])?.let { p -> choose(dst[j], p); dstMin[j] = p.min }
+            amt[j].show(params.getOrNull(amt[j].index))
+        }
+    }
+
+    private fun choose(b: ChoiceButton, p: ParamState) {
+        b.choices = p.choices ?: (p.min..p.max).map { "$it" }
+        b.show(p.value - p.min)
+    }
+}

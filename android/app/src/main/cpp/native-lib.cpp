@@ -39,9 +39,11 @@ std::atomic<bool> gWanted{false};     // the app wants sound
 std::atomic<int32_t> gDeviceRate{0};  // the output's own rate, for the screen
 std::atomic<int32_t> gBurst{0};       // frames per callback, for the screen
 std::atomic<bool> gRunning{false};    // a stream is playing (read by the screen without the lock)
+std::atomic<int32_t> gDeviceWanted{0}; // the output chosen on the screen (an AudioDeviceInfo id), 0: Android's choice
+std::atomic<int32_t> gDeviceId{0};     // the output the stream plays on
 bool gInited = false;
 
-bool openStream() {
+bool openStreamOn(int32_t device) {
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
@@ -53,6 +55,9 @@ bool openStream() {
             ->setContentType(oboe::ContentType::Music)
             ->setDataCallback(gCallback)
             ->setErrorCallback(gCallback);
+    if (device > 0) {
+        builder.setDeviceId(device);
+    }
     std::shared_ptr<oboe::AudioStream> stream;
     oboe::Result r = builder.openStream(stream);
     if (r != oboe::Result::OK) {
@@ -63,6 +68,7 @@ bool openStream() {
     gDeviceRate.store(gStream->getHardwareSampleRate() > 0 ? gStream->getHardwareSampleRate()
                                                              : gStream->getSampleRate());
     gBurst.store(gStream->getFramesPerBurst());
+    gDeviceId.store(gStream->getDeviceId());
     // Asks Android to keep the CPU fast enough for the audio callback (where the tablet supports it), rather than
     // running it slowly on a small core to save power.
     gStream->setPerformanceHintEnabled(true);
@@ -79,6 +85,15 @@ bool openStream() {
     LOGI("audio: %d Hz in, %d Hz out, burst %d frames", gStream->getSampleRate(), gDeviceRate.load(),
          gStream->getFramesPerBurst());
     return true;
+}
+
+// The chosen output, else (unplugged, refused) Android's own choice.
+bool openStream() {
+    const int32_t want = gDeviceWanted.load();
+    if (want > 0 && openStreamOn(want)) {
+        return true;
+    }
+    return openStreamOn(0);
 }
 
 void closeStream() {
@@ -154,6 +169,21 @@ JNI(void, stop)(JNIEnv *, jobject) {
 JNI(jboolean, isRunning)(JNIEnv *, jobject) { return gRunning.load(); }
 
 JNI(jint, deviceRate)(JNIEnv *, jobject) { return gDeviceRate.load(); }
+JNI(jint, deviceId)(JNIEnv *, jobject) { return gRunning.load() ? gDeviceId.load() : 0; }
+
+// The output to play on (an AudioDeviceInfo id; 0: Android's choice). Reopens the stream if it is playing.
+JNI(void, setOutput)(JNIEnv *, jobject, jint device) {
+    std::lock_guard<std::mutex> lock(gStreamLock);
+    if (gDeviceWanted.exchange(device) == device && gStream) {
+        return;
+    }
+    if (gStream) {
+        closeStream();
+        if (gWanted.load()) {
+            openStream();
+        }
+    }
+}
 JNI(jint, burst)(JNIEnv *, jobject) { return gBurst.load(); }
 JNI(void, tick)(JNIEnv *, jobject) { cl_tick(); }
 

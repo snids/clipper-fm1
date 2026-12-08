@@ -24,7 +24,7 @@
 #define NVOICE 8                 /* voices per strip */
 #endif
 #ifndef VOICE_BUDGET
-#define VOICE_BUDGET 16          /* voices sounding at once, all strips (set from the tablet's load) */
+#define VOICE_BUDGET 32          /* voices sounding at once, all strips: every strip its 8 (the tablet: 13 % load, 15 % peak with 16) */
 #endif
 #define WT_CACHES NPART          /* WAVE: each strip its own band-limited table */
 #define FELUCCA_UAC 0
