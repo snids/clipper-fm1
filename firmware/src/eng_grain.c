@@ -120,7 +120,7 @@ static inline uint32_t gr_scale(uint32_t n, uint32_t f16) { return (n >> 16) * f
 /* one IMA ADPCM sample of zone z at index pos */
 static inline int32_t gr_dec(const smp_zone_t *z, uint32_t pos, int32_t *pred, int32_t *idx)
 {
-    uint32_t b = SMP_DATA[z->off + (pos >> 1)], code = (pos & 1u) ? (b >> 4) : (b & 15u);
+    uint32_t b = SMP_BYTE(z->off + (pos >> 1)), code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[*idx], vd = step >> 3;
     if (code & 4u)
         vd += step;
@@ -478,7 +478,7 @@ static const preset_t GRAIN_PRESETS[] = {
 static const engine_t ENG_GRAIN = {
     "GRAIN", {"GRAN", "SPRY"},
     {
-        {"SRC", F_ENUM, SMP_SET_MIN, SMP_NALL - 1, SMP_SET_MIN, SMP_ALL_NAMES + SMP_SET_MIN, 0},
+        {"SRC", F_ENUM, SMP_SEL_MIN, SMP_NALL - 1, SMP_SET_MIN, SMP_ALL_NAMES + SMP_SEL_MIN, 0},
         {"POS", F_PCT, 0, 127, 32, 0, 0},
         {"SIZE", F_PCT, 0, 127, 80, 0, 0},
         {"DENS", F_PCT, 0, 127, 80, 0, 0},

@@ -76,6 +76,11 @@ static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3", "USR
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
 #endif
 
+#ifndef SMP_SEL_MIN                                 /* the lowest SET / SRC offered (the Android port: 0, its user
+                                                     * slots USR1..4 too, imported on the tablet) */
+#define SMP_SEL_MIN SMP_SET_MIN
+#endif
+
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
 #define SMP_USER_XIP(k) fm1_xip_ptr(SMP_USER_OFF((uint32_t)(k)))
 #endif
@@ -133,11 +138,16 @@ static inline const smp_zone_t *smp_zone(uint32_t zi)
     return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
 }
 
+/* a byte of sample data: the sets', or a user slot's past them (its zones rebased onto SMP_DATA). The Android port
+ * reads through an address (its slots are another array: an index past SMP_DATA is undefined in C) */
+#ifndef SMP_BYTE
+#define SMP_BYTE(i) SMP_DATA[i]
+#endif
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] (UNISON) output samples before it starts */
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
-    uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
+    uint32_t pos = v->ph[0], b = SMP_BYTE(z->off + (pos >> 1));
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
     if (code & 4u)
@@ -272,7 +282,7 @@ static void sample_spread(track_t *t, voice_t *v, uint32_t r)
 static const engine_t ENG_SAMPLE = {
     "SAMPLE", {"SET", "TONE"},
     {
-        {"SET", F_ENUM, SMP_SET_MIN, SMP_NALL - 1, SMP_SET_MIN, SMP_ALL_NAMES + SMP_SET_MIN, 0},
+        {"SET", F_ENUM, SMP_SEL_MIN, SMP_NALL - 1, SMP_SET_MIN, SMP_ALL_NAMES + SMP_SEL_MIN, 0},
         {"TUNE", F_SEMI, -24, 24, 0, 0, 0},
         {"BITS", F_INT, 0, 127, 0, 0, 0},
         {"LOOP", F_ENUM, 0, 1, 1, N_ONOFF_E, 0},

@@ -332,6 +332,7 @@ run "Android port: a real-time audio thread with MIDI and control threads, then 
 PORT_UB="${CC_UB:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -Ifirmware/port -Ifirmware/port/gen -Ifirmware/src -Ifirmware/hal"
 if $PORT_UB -o "$OUT/clipper_cli_asan" firmware/port/clipper_core.c tests/port/clipper_cli.c -lm -lpthread 2>/dev/null; then
     run "Android port under ASan + UBSan" "$OUT/clipper_cli_asan" check
+    run "Android port: the threads under ASan + UBSan" "$OUT/clipper_cli_asan" threads 4
 fi
 run "Android app: the Kotlin bridge's calls match native-lib.cpp's JNI functions" python3 tests/port/jni_names.py
 rm -rf "$OUT/port_gen"

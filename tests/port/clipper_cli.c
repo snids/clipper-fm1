@@ -658,6 +658,158 @@ static void check_reset(void)
     routing_default();
 }
 
+/* ------------------------------------------------------------------ user slots */
+/* a WAV in memory: 16-bit, nch channels, the given samples (the same on every channel) */
+static uint8_t *wav_mem(const float *x, uint32_t n, uint32_t rate, uint32_t nch, size_t *len)
+{
+    uint32_t data = n * nch * 2u, i, c;
+    uint8_t *b = malloc(44u + data), *p = b;
+    #define W32(v) do { uint32_t _v = (v); p[0] = (uint8_t)_v; p[1] = (uint8_t)(_v >> 8); p[2] = (uint8_t)(_v >> 16); p[3] = (uint8_t)(_v >> 24); p += 4; } while (0)
+    #define W16(v) do { uint32_t _v = (v); p[0] = (uint8_t)_v; p[1] = (uint8_t)(_v >> 8); p += 2; } while (0)
+    memcpy(p, "RIFF", 4), p += 4;
+    W32(36u + data);
+    memcpy(p, "WAVEfmt ", 8), p += 8;
+    W32(16u);
+    W16(1u);
+    W16(nch);
+    W32(rate);
+    W32(rate * nch * 2u);
+    W16(nch * 2u);
+    W16(16u);
+    memcpy(p, "data", 4), p += 4;
+    W32(data);
+    for (i = 0; i < n; i++)
+        for (c = 0; c < nch; c++)
+            W16((uint32_t)(uint16_t)(int16_t)(x[i] * 20000.0f));
+    #undef W32
+    #undef W16
+    *len = 44u + data;
+    return b;
+}
+static stats_t slot_st;                           /* the last play_meter's output */
+static int32_t play_meter(int s, int note)
+{
+    int32_t m;
+    quiet();
+    cl_meter(s);
+    memset(&slot_st, 0, sizeof slot_st);
+    midi3(0x90 | (uint32_t)s, (uint32_t)note, 100);
+    render(0.4, &slot_st);
+    m = cl_meter(s);
+    midi3(0x80 | (uint32_t)s, (uint32_t)note, 0);
+    return m;
+}
+static void check_slots(void)
+{
+    uint32_t n = 44100, i;
+    float *x = malloc(10u * 44100u * sizeof(float));
+    uint8_t *w, *img = malloc(cl_slot_size());
+    size_t len;
+    int r, e0 = P("E0");
+    char nm[16];
+    routing_default();
+    check(cl_slot_kind(0) == CL_SLOT_EMPTY && cl_slot_kind(3) == CL_SLOT_EMPTY, "the user slots start empty");
+    /* a sample: one second of A4, stereo, named with its note */
+    for (i = 0; i < n; i++)
+        x[i] = sinf(2.0f * 3.14159265f * 440.0f * i / 44100.0f) * (i < n - 400u ? 1.0f : (n - i) / 400.0f);
+    w = wav_mem(x, n, 44100, 2, &len);
+    r = cl_slot_import(0, w, len, "sine_A4.wav", CL_SLOT_SAMPLE, 1);
+    free(w);
+    snprintf(nm, sizeof nm, "%s", cl_slot_name(0));
+    check(r == 0 && cl_slot_kind(0) == CL_SLOT_SAMPLE && !strcmp(nm, "SINE_A4") && cl_slot_seconds_x10(0) == 10 && cl_slot_root(0) == 69 &&
+          cl_slot_loop(0), "a WAV into USR1 as a sample (%d, %s, %d.%d s, looped)", r, nm, cl_slot_seconds_x10(0) / 10,
+          cl_slot_seconds_x10(0) % 10);
+    cl_set_sound(0, 4, 0);                        /* SAMPLE */
+    {
+        cl_param_info_t in;
+        cl_param_info(0, e0, &in);
+        snprintf(nm, sizeof nm, "%s", cl_param_text(0, e0, 0));
+        check(in.min == 0 && !strcmp(nm, "USR1"), "SAMPLE's SET offers USR1..4 (from %d: %s)", in.min, nm);
+    }
+    cl_set(0, e0, 0);
+    {
+        int32_t m = play_meter(0, 69);
+        check(m > 300 && slot_st.over == 0 && slot_st.bad == 0, "SAMPLE plays USR1 (meter %d, output peak %.2f, %u over full scale)", m, slot_st.peak, slot_st.over);
+    }
+    cl_set_sound(0, 8, 0);                        /* GRAIN */
+    cl_set(0, e0, 0);
+    {
+        int32_t m = play_meter(0, 69);
+        check(m > 100 && slot_st.over == 0 && slot_st.bad == 0, "GRAIN plays USR1 (meter %d, output peak %.2f, %u over full scale)", m, slot_st.peak, slot_st.over);
+    }
+    /* too long: shortened to fit, with a fade */
+    for (i = 0; i < 10u * 44100u; i++)
+        x[i] = sinf(2.0f * 3.14159265f * 220.0f * i / 44100.0f);
+    w = wav_mem(x, 10u * 44100u, 44100, 1, &len);
+    r = cl_slot_import(2, w, len, "long", CL_SLOT_SAMPLE, 0);
+    free(w);
+    check(r == 1 && cl_slot_seconds_x10(2) == 73 && !cl_slot_loop(2),
+          "a 10 s WAV is shortened to fit a slot (%d: %d.%d s)", r, cl_slot_seconds_x10(2) / 10, cl_slot_seconds_x10(2) % 10);
+    /* a wavetable: 4 frames of 2048 points, sine to saw */
+    for (i = 0; i < 4u * 2048u; i++) {
+        float ph = (float)(i % 2048u) / 2048.0f, f = (float)(i / 2048u) / 3.0f;
+        x[i] = (1 - f) * sinf(2.0f * 3.14159265f * ph) + f * (2.0f * ph - 1.0f);
+    }
+    w = wav_mem(x, 4u * 2048u, 44100, 1, &len);
+    r = cl_slot_import(1, w, len, "morph.wav", CL_SLOT_WAVETABLE, 0);
+    free(w);
+    check(r == 0 && cl_slot_kind(1) == CL_SLOT_WAVETABLE && !strcmp(cl_slot_name(1), "MORPH"),
+          "a WAV of single cycles into USR2 as a wavetable (%d)", r);
+    cl_set_sound(1, 13, 0);                       /* WAVE, TABL USR2 */
+    cl_set(1, e0, 17);
+    snprintf(nm, sizeof nm, "%s", cl_param_text(1, e0, 17));
+    for (i = 0; i < 20u; i++)
+        cl_tick();                                /* (its band-limited table built) */
+    {
+        int32_t m = play_meter(1, 60);
+        check(m > 300 && slot_st.over == 0 && slot_st.bad == 0 && !strcmp(nm, "USR2"), "WAVE plays the table in USR2 (meter %d, output peak %.2f, %u over full scale)", m, slot_st.peak, slot_st.over);
+    }
+    /* kept in a file and back */
+    {
+        size_t got = cl_slot_save(0, img, cl_slot_size());
+        cl_slot_clear(0);
+        r = cl_slot_kind(0);
+        check(got == cl_slot_size() && r == CL_SLOT_EMPTY && cl_slot_load(0, img, got) == 0 &&
+              cl_slot_kind(0) == CL_SLOT_SAMPLE && !strcmp(cl_slot_name(0), "SINE_A4") && cl_slot_save(3, img, cl_slot_size()) == 0,
+              "a slot saved, cleared, loaded back; an empty slot saves nothing");
+    }
+    /* what is refused */
+    {
+        static const uint8_t junk[64] = "RIFF....WAVEnope";
+        int r1 = cl_slot_import(3, junk, sizeof junk, "x", CL_SLOT_SAMPLE, 0), r2, r3;
+        for (i = 0; i < 5000u; i++)
+            x[i] = sinf((float)i);
+        w = wav_mem(x, 5000u, 44100, 1, &len);
+        r2 = cl_slot_import(3, w, len, "odd", CL_SLOT_WAVETABLE, 0);
+        free(w);
+        img[0] ^= 0xFFu;
+        r3 = cl_slot_load(3, img, cl_slot_size());
+        check(r1 == -1 && r2 == -2 && r3 == -1 && cl_slot_kind(3) == CL_SLOT_EMPTY,
+              "refused: not a WAV (%d), not a wavetable (%d), a damaged image (%d); the slot stays empty", r1, r2, r3);
+    }
+    {
+        static const struct { const char *name; int note; } N[] = {{"pad_C3.wav", 48}, {"Bb2", 46}, {"F#-1 x", 6},
+                                                                   {"BASS", -1}, {"take12", -1}, {"AC4", -1}};
+        int ok = 1;
+        for (i = 0; i < 2000u; i++)
+            x[i] = sinf((float)i * 0.05f);
+        w = wav_mem(x, 2000u, 44100, 1, &len);
+        for (i = 0; i < sizeof N / sizeof N[0]; i++)
+            ok &= cl_slot_import(3, w, len, N[i].name, CL_SLOT_SAMPLE, 0) == 0 &&
+                  cl_slot_root(3) == (N[i].note < 0 ? 60 : N[i].note);
+        free(w);
+        check(ok, "a sample's root from a note in its name (pad_C3: 48, Bb2: 46, none: C4)");
+    }
+    for (i = 0; i < 4u; i++)
+        cl_slot_clear((int)i);
+    free(x);
+    free(img);
+    routing_default();
+    cl_set_sound(0, 12, 0);
+    cl_set_sound(1, 1, 0);
+    quiet();
+}
+
 static void check_load(const char *dir)
 {
     static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
@@ -710,6 +862,7 @@ static int cmd_check(const char *dir)
     check_wave_strips();
     check_state();
     check_reset();
+    check_slots();
     check_load(dir);
     check_sounds(dir);
     printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
@@ -770,6 +923,21 @@ static double now_s(void)
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
+/* a slot filled while every strip may be playing it (SAMPLE / GRAIN / WAVE come round in the engine changes) */
+static void thread_slot_import(uint32_t i)
+{
+    static float x[8192];
+    size_t len;
+    uint32_t j;
+    uint8_t *w;
+    for (j = 0; j < 8192u; j++)
+        x[j] = sinf((float)j * (0.01f + 0.002f * (float)(i % 7u)));
+    w = wav_mem(x, i & 1u ? 8192u : 2048u, 44100, 1, &len);
+    cl_slot_import((int)(i % 4u), w, len, "t", i & 1u ? CL_SLOT_SAMPLE : CL_SLOT_WAVETABLE, (int)(i & 2u));
+    free(w);
+    if (i % 5u == 0)
+        cl_slot_clear((int)((i / 5u) % 4u));
+}
 static int cmd_threads(double secs)
 {
     pthread_t a, m;
@@ -787,6 +955,8 @@ static int cmd_threads(double secs)
             cl_reset();
         else if (i % 11u == 10u)
             cl_engine_reset(s);
+        else if (i % 13u == 12u)
+            thread_slot_import(i);
         else if (i % 5u == 0)
             cl_set_engine(s, (int)((i / 5u) % 23u));
         else

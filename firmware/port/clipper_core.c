@@ -27,9 +27,13 @@
 #define VOICE_BUDGET 32          /* voices sounding at once, all strips: every strip its 8 (the tablet: 13 % load, 15 % peak with 16) */
 #endif
 #define WT_CACHES NPART          /* WAVE: each strip its own band-limited table */
+#define SMP_SEL_MIN 0            /* SAMPLE's SET and GRAIN's SRC offer the user slots USR1..4 too (clipper_slots.c) */
+#define SMP_BYTE(i) (*(const uint8_t *)((uintptr_t)SMP_DATA + (uintptr_t)(i)))   /* (a slot: past SMP_DATA) */
 #define FELUCCA_UAC 0
 #define FELUCCA_ARRANGER 1        /* (the panel code expects it; the song never runs) */
+#include <math.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -77,7 +81,7 @@ static __thread int cl_on_audio;                   /* this thread is in cl_rende
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 static void fm1_irq_off(void) { if (!cl_on_audio) pthread_mutex_lock(&audio_lock); }
 static void fm1_irq_on(void) { if (!cl_on_audio) pthread_mutex_unlock(&audio_lock); }
-/* user sample / wavetable slots: RAM (erased; the app fills them in a later phase) */
+/* user sample / wavetable slots: RAM, filled by the app (clipper_slots.c) */
 static uint8_t cl_slots[4][0x14000u];
 #define SMP_USER_XIP(k) ((const uint8_t *)cl_slots[(k) & 3u])
 #include "core.h"
@@ -200,9 +204,20 @@ static void cl_defaults(void)                     /* felucca_init, without the p
         track_defaults(t);
         if (i < NPART) {
             static const uint8_t DEF[NPART][2] = {{ENGI_HYBRID, 0}, {1, 0}, {ENGI_JUNO, 0}, {ENGI_ACID, 0}};
+            uint32_t k;
             set_engine_of(t, DEF[i][0]);
             apply_preset_to(t, DEF[i][1]);
-            t->engine = t->eng_req;
+            t->engine = t->eng_req;                /* (at once: a fade under way ends, its voices with it, or the */
+            t->xf_on = 0;                          /* render would play the new engine with the old one's values, */
+            t->xf = 0;                             /* pe_old: cl_reset after a sound change) */
+            t->xf_snd = 0;
+            for (k = 0; k < 8u; k++)
+                t->pe_old[k] = t->p[P_E0 + k];
+            for (k = 0; k < NVOICE; k++) {
+                t->v[k].active = t->v[k].gate = 0;
+                t->v[k].stage = 0;
+                t->v[k].env = t->v[k].env_out = 0;
+            }
         }
     }
     song.sel = 0;
@@ -218,6 +233,7 @@ static void cl_defaults(void)                     /* felucca_init, without the p
 static tune_t cl_tune0;                            /* the tuning and bend range at the start (cl_reset) */
 static uint8_t cl_bend0;
 
+static void slots_init(void);
 int cl_init(uint32_t seed)
 {
     pthread_mutexattr_t a;
@@ -229,6 +245,7 @@ int cl_init(uint32_t seed)
     pthread_mutexattr_destroy(&a);
     cl_seeded = seed;
     cl_tick_clock = seed;
+    slots_init();
     cl_tune0 = tune_cfg;
     cl_bend0 = midi_bend;
     pthread_mutex_lock(&ctl_lock);
@@ -1058,3 +1075,5 @@ int cl_strip_patch_load(int s, const uint8_t *b, size_t len)
     pthread_mutex_unlock(&ctl_lock);
     return 0;
 }
+
+#include "clipper_slots.c"                       /* the user slots, from WAV files */
