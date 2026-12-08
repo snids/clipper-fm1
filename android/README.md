@@ -16,9 +16,9 @@ PAD ...), choosing engine and sound together; **MUTE**, the arpeggiator (ARP: OF
 **HOLD**; then eight faders: the four macros (BRITE TIMBR MOTN SPACE), two effects (**FX** switches between filter /
 drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
-finger and its value. **KEYS:** two rows of pads, an octave each (the higher on top), after MidiSeq's: OCTAVE − / +
-moves both rows, VELOCITY − / + sets how hard the pads play; it plays every strip whose channel is KEYS (several:
-layered), and says which.
+finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays every strip
+whose channel is KEYS (several: layered). A strip's own OCT moves it up or down; KEYS VELOCITY (on MASTER ·
+MONITOR) sets how hard the pads play.
 
 **Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts:
 - **VOICE:** the engine's own eight values, with its names (HYBRID's CUT RES FENV PTCH ...) and **RESET** (back to
@@ -34,7 +34,7 @@ layered), and says which.
 chorus and reverb the sends feed. All four strips share the master effects.
 
 **Page 4, MASTER · MONITOR:** volume, tempo and CLOCK (MIDI: MidiSeq's clock sets the tempo; INT: the TEMPO
-setting), bend range; tuning (fine tune and A4 to match other instruments, and tunings such as just intonation or
+setting), bend range, KEYS VELOCITY (the keyboard's, kept between runs); tuning (fine tune and A4 to match other instruments, and tunings such as just intonation or
 maqam scales: they apply to every note played, from MidiSeq or a keyboard). The monitor: **AUDIO OUTPUT**
 (AUTOMATIC, or a listed output: a USB audio interface, headphones, Bluetooth, the speaker; the choice is kept, and
 used whenever that output is plugged in), the rate and burst, load and peak, voices; MIDI: controllers, the last
@@ -76,8 +76,8 @@ expected, what happened.
 
 1. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
    pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
-   strip on KEYS does not hear MIDI. Chords (several pads at once); OCTAVE and VELOCITY; the strip's own OCT still
-   applies; the line at the right names the strips on KEYS. A pad held while the octave changes lets go of its note.
+   strip on KEYS does not hear MIDI. Chords (several pads at once); the pads fill the space (no header); the
+   strip's OCT moves them; KEYS VELOCITY on the MASTER panel changes how hard they play, and is kept after a restart.
 2. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
 3. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a

@@ -35,12 +35,20 @@ class MasterPage(context: Context, private val outputs: Outputs) : LinearLayout(
 
     private fun k(key: String, caption: String? = null) = key to caption
 
+    // How hard the keyboard under the strips plays (the app's, not the synth's: kept by KeyVelocity).
+    private val keyVelocity = ParamControl(context, false, Color.WHITE, { t -> readout.text = t ?: "" },
+        { _, v, then -> KeyVelocity.set(v); then("${KeyVelocity.value}") }).apply {
+        bind(0, "KEY_VELOCITY", "KEYS VELOCITY")
+        show(KeyVelocity.state())
+    }
+
     init {
         orientation = VERTICAL
         addView(readout.apply { setPadding(context.dp(4), context.dp(2), 0, context.dp(6)) })
 
         val master = panel("MASTER", k("VOLUME", "VOLUME"), k("TEMPO", "TEMPO"), k("SYNC", "CLOCK"),
             k("BEND_RANGE", "BEND RANGE"))
+        master.addView(keyVelocity, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val tuning = panel("TUNING", k("FINE_TUNE", "FINE TUNE"), k("TUNE_SYS", "TUNING"), k("TUNE_ROOT", "ROOT"),
             k("TUNE_A4", "A4"))
         val row = LinearLayout(context).apply { orientation = HORIZONTAL }
@@ -115,6 +123,7 @@ class MasterPage(context: Context, private val outputs: Outputs) : LinearLayout(
 
     fun show(m: MasterModel) {
         panels.forEach { it.show(m.params) }
+        keyVelocity.show(KeyVelocity.state())
     }
 
     // The outputs list changed, or the choice.

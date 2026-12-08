@@ -169,8 +169,8 @@ what happened.
 
 1. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
    pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
-   strip on KEYS does not hear MIDI. Chords; OCTAVE and VELOCITY; the strip's own OCT still applies; the line at the
-   right names the strips on KEYS. A pad held while the octave changes lets go of its note.
+   strip on KEYS does not hear MIDI. Chords; the pads fill the space (no header); the strip's OCT moves them; KEYS
+   VELOCITY on the MASTER panel changes how hard they play, and is kept after a restart.
 2. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
 3. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
@@ -206,7 +206,7 @@ what happened.
 - Phase 3, second round: passed on the tablet.
 - Phase 3, third round: EFFECTS as two rows of tall faders (`ParamPanel(vertical = true)`, `ParamControl` `tall`:
   value above, a menu for named values); the matrix's SRC menu without SEQ1-4 (shown still if a slot holds one) and
-  LFO3 after LFO2; the keyboard on STRIPS (`Keyboard.kt`; the core's channel `CL_KEYS` and `cl_keys`, routed as
+  LFO3 after LFO2; the keyboard on STRIPS (`Keyboard.kt`: pads only, C3-B4, the velocity `KeyVelocity` on MASTER; the core's channel `CL_KEYS` and `cl_keys`, routed as
   MIDI is through `to_strips`, its activity at `cl_midi_activity(16)`; checked in `clipper_cli check`). Tuning kept (the user asked its use: matching other instruments, historical and maqam scales).
 - Voices: 32 (8 per strip) confirmed on the tablet: under 20 % load with four strips holding big chords (16 voices
   had measured 13 %, peak 15 %). Desktop costs per engine for reference (16 voices, four strips of one engine):

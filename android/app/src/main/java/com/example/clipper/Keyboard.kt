@@ -1,70 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Keyboard.kt
-// The keyboard under the strips on page 1: two rows of pads, an octave each (the upper octave on top), after
-// MidiSeq's. It plays the strips whose channel is KEYS (one or several: a layer), not MIDI. Several pads at once
-// (chords); a pad lets go of the note it started, even if the octave changes while it is held.
+// The keyboard under the strips on page 1: two rows of pads, C3-B3 below and C4-B4 above (C4 = MIDI 60), after
+// MidiSeq's; nothing else. It plays the strips whose channel is KEYS (one or several: a layer), not MIDI; each
+// strip's own OCT moves it. Several pads at once (chords). The velocity is set on MASTER · MONITOR (KeyVelocity).
 package com.example.clipper
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+
+// How hard the pads play (1-127), kept between runs. Set on the MASTER panel.
+object KeyVelocity {
+    const val DEFAULT = 100
+    var value = DEFAULT
+        private set
+    private var prefs: SharedPreferences? = null
+
+    fun load(context: Context) {
+        prefs = context.applicationContext.getSharedPreferences("keys", Context.MODE_PRIVATE)
+        value = prefs?.getInt("velocity", DEFAULT)?.coerceIn(1, 127) ?: DEFAULT
+    }
+
+    fun set(v: Int) {
+        value = v.coerceIn(1, 127)
+        prefs?.edit()?.putInt("velocity", value)?.apply()
+    }
+
+    // As a parameter, for a ParamControl.
+    fun state() = ParamState(1, 127, DEFAULT, false, "KEYS VELOCITY", value, "$value", null)
+}
 
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class Keyboard(context: Context) : LinearLayout(context) {
     private val names = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    private var base = 48                                  // the lower row's C (MIDI note; C3, with C4 = 60)
-    private var velocity = 100
-    private val range = context.text("", 15f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
-    private val dots = context.text("", 12f, TEXT_DIM)
-    private val velocityText = context.text("", 15f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
-    private val status = context.text("", 13f, TEXT_DIM)
+    private val base = 48                                  // the lower row's C (C3)
     private val pads = ArrayList<TextView>()               // lower row first: pads[row * 12 + key]
-    private val playing = IntArray(24) { -1 }              // the note each pad is holding
+    private val playing = BooleanArray(24)
 
     init {
         orientation = VERTICAL
-        background = rounded(PANEL, context.dp(6).toFloat())
-        setPadding(context.dp(8), context.dp(6), context.dp(8), context.dp(8))
-
-        val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(context.text("KEYS", 13f, Color.WHITE, bold = true).apply { setPadding(0, 0, context.dp(12), 0) })
-        head.addView(context.text("OCTAVE", 11f, TEXT_DIM).apply { setPadding(0, 0, context.dp(4), 0) })
-        head.addView(context.button("−", 15f) { shift(-12) })
-        head.addView(range, LayoutParams(context.dp(76), LayoutParams.WRAP_CONTENT))
-        head.addView(context.button("+", 15f) { shift(12) })
-        head.addView(dots.apply { setPadding(context.dp(8), 0, context.dp(16), 0) })
-        head.addView(context.text("VELOCITY", 11f, TEXT_DIM).apply { setPadding(0, 0, context.dp(4), 0) })
-        head.addView(context.button("−", 15f) { setVelocity(velocity - 10) })
-        head.addView(velocityText, LayoutParams(context.dp(44), LayoutParams.WRAP_CONTENT))
-        head.addView(context.button("+", 15f) { setVelocity(velocity + 10) })
-        head.addView(status.apply { setPadding(context.dp(16), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(head, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(6) })
-
         for (i in 0 until 24) pads.add(pad(i))
         for (row in 1 downTo 0) {
             val line = LinearLayout(context).apply { orientation = HORIZONTAL }
             for (k in 0 until 12) {
-                line.addView(pads[row * 12 + k], LayoutParams(0, context.dp(44), 1f).apply {
+                line.addView(pads[row * 12 + k], LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
                     setMargins(context.dp(2), context.dp(2), context.dp(2), context.dp(2))
                 })
             }
-            addView(line, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(line, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(60)))
         }
-        showRange()
-        setVelocity(velocity)
-        showStrips(IntArray(0))
     }
 
     private fun pad(i: Int): TextView = TextView(context).apply {
-        textSize = 14f
+        textSize = 15f
         typeface = if (i % 12 == 0) FONT_BOLD else FONT
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
+        text = if (i % 12 == 0) "C${(base + i) / 12 - 1}" else names[i % 12]
         background = rounded(padColour(i, false), context.dp(4).toFloat())
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -82,47 +79,20 @@ class Keyboard(context: Context) : LinearLayout(context) {
     }
 
     private fun press(i: Int) {
-        if (playing[i] >= 0) ClipperBridge.keys(playing[i], 0)
-        val note = base + i
-        if (note > 127) return
-        playing[i] = note
-        ClipperBridge.keys(note, velocity)
+        if (playing[i]) ClipperBridge.keys(base + i, 0)
+        playing[i] = true
+        ClipperBridge.keys(base + i, KeyVelocity.value)
         pads[i].background = rounded(padColour(i, true), context.dp(4).toFloat())
     }
 
     private fun release(i: Int) {
-        if (playing[i] >= 0) ClipperBridge.keys(playing[i], 0)
-        playing[i] = -1
+        if (playing[i]) ClipperBridge.keys(base + i, 0)
+        playing[i] = false
         pads[i].background = rounded(padColour(i, false), context.dp(4).toFloat())
-    }
-
-    private fun shift(d: Int) {
-        base = (base + d).coerceIn(0, 96)               // C-1 .. C7 for the lower row (its upper row up to B8)
-        showRange()
-    }
-
-    private fun setVelocity(v: Int) {
-        velocity = v.coerceIn(10, 127)
-        velocityText.text = "$velocity"
-    }
-
-    private fun noteName(n: Int) = "${names[n % 12]}${n / 12 - 1}"
-
-    private fun showRange() {
-        range.text = "${noteName(base)}–${noteName(base + 23)}"
-        pads.forEachIndexed { i, p -> p.text = if (i % 12 == 0) noteName(base + i) else names[i % 12] }
-        val o = base / 12                                  // 0..8
-        dots.text = (0..8).joinToString(" ") { if (it == o || it == o + 1) "●" else "·" }
-    }
-
-    // The strips on KEYS (their numbers from 0), shown after the controls.
-    fun showStrips(strips: IntArray) {
-        status.text = if (strips.isEmpty()) "no strip on KEYS: choose KEYS in a strip's channel menu"
-        else "plays strip" + (if (strips.size > 1) "s " else " ") + strips.joinToString(", ") { "${it + 1}" }
     }
 
     // Everything held let go (the page is left, the app goes to the background).
     fun releaseAll() {
-        for (i in 0 until 24) if (playing[i] >= 0) release(i)
+        for (i in 0 until 24) if (playing[i]) release(i)
     }
 }

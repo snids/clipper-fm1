@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        KeyVelocity.load(this)
         midiInput = MidiInputManager(this)
         outputs = Outputs(this) { if (::pageMaster.isInitialized) pageMaster.showOutputs() }
         val screen = buildScreen()
@@ -224,7 +225,6 @@ class MainActivity : AppCompatActivity() {
     private fun readStrip(i: Int) {
         Engine.post({ StripModel.read(i) }) { m ->
             models[i] = m
-            keyboard.showStrips(models.indices.filter { models[it]?.channel == ClipperBridge.KEYS }.toIntArray())
             cards[i].show(m)
             pageSound.show(m)
             pageEffects.show(m)
