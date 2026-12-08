@@ -208,6 +208,11 @@ what happened.
   value above, a menu for named values); the matrix's SRC menu without SEQ1-4 (shown still if a slot holds one) and
   LFO3 after LFO2; the keyboard on STRIPS (`Keyboard.kt`: pads only, C3-B4, the velocity `KeyVelocity` on MASTER; the core's channel `CL_KEYS` and `cl_keys`, routed as
   MIDI is through `to_strips`, its activity at `cl_midi_activity(16)`; checked in `clipper_cli check`). Tuning kept (the user asked its use: matching other instruments, historical and maqam scales).
+- Fixed after the user's report: choosing SAMPLE or GRAIN crashed the app. The core's value text read a named list
+  from 0, not from its minimum: SAMPLE's SET and GRAIN's SRC run 4..7, so the app (it reads every named value for
+  its menus) read past the list; FMODEL's names were one off as well. `clipper_cli check` now reads every named
+  value of every engine (under ASan in the run). The EQ (dB around the middle) is now centred (`bipolar`);
+  double-tap reset is the fader's own test (a tap that moved a little still counts).
 - Voices: 32 (8 per strip) confirmed on the tablet: under 20 % load with four strips holding big chords (16 voices
   had measured 13 %, peak 15 %). Desktop costs per engine for reference (16 voices, four strips of one engine):
   HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under 1.3 %.

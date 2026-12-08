@@ -74,15 +74,19 @@ paste it into the chat.
 The same list is in `NOTES.md` at the top of the repository. For anything that fails: what you did, what you
 expected, what happened.
 
-1. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
+1. Fixes: SAMPLE and GRAIN chosen as an engine (no crash; SET / SRC menus name the sample sets); a filter MODEL
+   menu names the model it plays; double-tap resets a fader (centred ones to the middle: PAN, MACRO 1-2, FILTER,
+   the envelope and LFO amounts, matrix amounts, EQ LOW / MID / HIGH, DJ FILTER), everywhere; EQ bars fill from
+   the middle.
+2. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
    pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
    strip on KEYS does not hear MIDI. Chords (several pads at once); the pads fill the space (no header); the
    strip's OCT moves them; KEYS VELOCITY on the MASTER panel changes how hard they play, and is kept after a restart.
-2. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
+3. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
    MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
-3. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
+4. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
    choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
-4. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
+5. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing.
 
 ## What is where

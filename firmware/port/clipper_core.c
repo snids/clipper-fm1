@@ -671,7 +671,8 @@ static void info_of(const param_desc_t *d, cl_param_info_t *o)
     o->min = d->min;
     o->max = d->max;
     o->def = d->def;
-    o->bipolar = d->min < 0 && d->min + d->max <= 1 && d->min + d->max >= -1;
+    o->bipolar = (d->min < 0 && d->min + d->max <= 1 && d->min + d->max >= -1) ||
+                 d->fmt == F_CDB;                  /* (dB around the middle of the range: the EQ) */
     o->enumerated = d->fmt == F_ENUM && d->names;
 }
 static const param_desc_t *strip_desc(int s, int i)
@@ -703,7 +704,7 @@ static void text_of(const param_desc_t *d, int32_t v)
     const char *unit = "";
     val[0] = 0;
     if (d->fmt == F_ENUM && d->names) {
-        int32_t k = clamp(v, d->min, d->max);
+        int32_t k = clamp(v, d->min, d->max) - d->min;   /* (names from the minimum: P_FMODEL starts at 1) */
         str_cpy(val, d->names[k] ? d->names[k] : "", sizeof val);
         unit = d->unit ? d->unit : "";
     } else {

@@ -2,7 +2,7 @@
 // Fader.kt (after Mutables' TapeFader)
 // A plain strip: a dark bar with a coloured fill up to the value. No thumb.
 // vertical: a tall strip, the bottom is the minimum. bipolar: filled from the middle (filter, macros), with a mark there.
-// Double-tap: back to the default value.
+// Double-tap: back to the default value (the middle, for a centred fader); the second tap does not move it.
 package com.example.clipper
 
 import android.content.Context
@@ -10,7 +10,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
-import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 
@@ -64,13 +63,15 @@ class Fader @JvmOverloads constructor(
     private val stripRect = RectF()
     private val fillRect = RectF()
 
-    private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDoubleTap(e: MotionEvent): Boolean {
-            value = defaultValue
-            onValueChanged?.invoke(value)
-            return true
-        }
-    })
+    // A double-tap: a finger down again soon after a short tap, near it (its own test: a tap that moved the
+    // value a little still counts, unlike Android's gesture detector).
+    private var downAt = 0L
+    private var downX = 0f
+    private var downY = 0f
+    private var lastTapAt = -10_000L
+    private var lastTapX = 0f
+    private var lastTapY = 0f
+    private var resetting = false
 
     private fun dp(v: Int): Int = (v * density).toInt()
 
@@ -123,24 +124,41 @@ class Fader @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
-        if (taps.onTouchEvent(event) && event.actionMasked != MotionEvent.ACTION_MOVE) {
-            return true
-        }
+        val near = 40 * density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 setTouching(true)
-                setFromTouch(event)
+                resetting = event.eventTime - lastTapAt < 350 &&
+                    Math.abs(event.x - lastTapX) < near && Math.abs(event.y - lastTapY) < near
+                downAt = event.eventTime
+                downX = event.x
+                downY = event.y
+                if (resetting) {
+                    value = defaultValue
+                    onValueChanged?.invoke(value)
+                } else {
+                    setFromTouch(event)
+                }
             }
-            MotionEvent.ACTION_MOVE -> setFromTouch(event)
+            MotionEvent.ACTION_MOVE -> if (!resetting) setFromTouch(event)
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 setTouching(false)
+                // a short tap that stayed near where it landed may be the first of a double-tap
+                val tap = !resetting && event.eventTime - downAt < 250 &&
+                    Math.abs(event.x - downX) < near && Math.abs(event.y - downY) < near
+                lastTapAt = if (tap) event.eventTime else -10_000L
+                lastTapX = event.x
+                lastTapY = event.y
+                resetting = false
                 performClick()
             }
             MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 setTouching(false)
+                resetting = false
+                lastTapAt = -10_000L
             }
         }
         return true

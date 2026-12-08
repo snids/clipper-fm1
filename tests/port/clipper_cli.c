@@ -334,6 +334,7 @@ static void check_octave(void)
     routing_default();
 }
 
+static int32_t cl_param_info_min(int i) { cl_param_info_t in; cl_param_info(0, i, &in); return in.min; }
 static void check_params(void)
 {
     int i, n = cl_param_count(), ok = 1, okt = 1;
@@ -370,6 +371,27 @@ static void check_params(void)
         ok &= cl_master_get(i) == keep;
     }
     check(ok, "%d master values: clamped, read back, texts", cl_master_count());
+    {   /* every named value of every engine, as the app reads them all for its menus (a list that starts above 0,
+         * SAMPLE's SET, GRAIN's SRC, FMODEL: its names from the minimum) */
+        int e, bad = 0, named = 0;
+        char first[32];
+        for (e = 0; e < cl_engines(); e++) {
+            cl_set_engine(0, e);
+            for (i = 0; i < n; i++) {
+                cl_param_info_t in;
+                int32_t v;
+                cl_param_info(0, i, &in);
+                if (!in.enumerated || in.max - in.min > 63)
+                    continue;
+                for (v = in.min; v <= in.max; v++, named++)
+                    bad += cl_param_text(0, i, v)[0] == 0;
+            }
+        }
+        snprintf(first, sizeof first, "%s", cl_param_text(0, P("FMODEL"), cl_param_info_min(P("FMODEL"))));
+        cl_set_sound(0, 0, 0);
+        check(!bad && !strcmp(first, "SVF"), "%d named values of every engine have their names (%d empty; FMODEL's first: %s)",
+              named, bad, first);
+    }
     {
         int e0 = P("E0");
         char l0[32], l1[32];

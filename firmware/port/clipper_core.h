@@ -60,7 +60,7 @@ void cl_set_octave(int strip, int oct);
 /* ---- parameters of a strip (labels and ranges may depend on its engine and settings) */
 typedef struct {
     int32_t min, max, def;
-    int bipolar;                                 /* min == -max (roughly): centred, CC 64 = 0 */
+    int bipolar;                                 /* centred (min == -max roughly, or dB around the middle) */
     int enumerated;                              /* values have names (cl_param_text) */
 } cl_param_info_t;
 int cl_param_count(void);
