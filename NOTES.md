@@ -5,10 +5,10 @@ Move fixed items to **Done**.
 
 ## Status
 
-Phase 3 (the real interface): built and tested by the user (first and second rounds: all passed). Third round
-written from their notes (EFFECTS as two rows of tall faders, the matrix's source menu, a keyboard on STRIPS). **Waiting for the user's
-build and test** (checklist below). Next: Phase 4, refinement from testing, user
-samples and wavetables, WAV recording.
+Phase 3 (the real interface): done, all rounds passed on the tablet (the keyboard, the SAMPLE / GRAIN fix,
+double-tap, EFFECTS layout included). Next: Phase 4: user samples and wavetables (fix the 64-bit slot offset in
+`eng_sample.c` first, see Bugs), WAV recording of the master, the at-home tests (a MIDI keyboard; a USB audio
+interface), refinements from playing.
 
 ## Phase 0: assessment of Clipper 1.3.1
 
@@ -203,7 +203,7 @@ what happened.
   and sends, the master delay, chorus, reverb, EQ and dynamics); MASTER · MONITOR is the master, tuning (kept: it
   applies to every note played) and the monitor; INITIALIZE on PATCHES (`cl_reset`: the state as at the start,
   checked byte for byte in `clipper_cli check`; the tuning and bend range are restored too).
-- Phase 3, second round: passed on the tablet.
+- Phase 3, second round: passed on the tablet. Third round (keyboard, fixes): passed.
 - Phase 3, third round: EFFECTS as two rows of tall faders (`ParamPanel(vertical = true)`, `ParamControl` `tall`:
   value above, a menu for named values); the matrix's SRC menu without SEQ1-4 (shown still if a slot holds one) and
   LFO3 after LFO2; the keyboard on STRIPS (`Keyboard.kt`: pads only, C3-B4, the velocity `KeyVelocity` on MASTER; the core's channel `CL_KEYS` and `cl_keys`, routed as
