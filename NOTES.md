@@ -64,9 +64,9 @@ has a host double (`tests/cpu1_host.c`, inline or as a thread).
    routing in `trk_note_on` and its settings aliased in track 2's pattern parameters (`P_LYMODE` …), `seq.c` loops
    limited to track 1, the undo history on track 1.
 6. Per-track bit masks are `uint8_t` (`panic_req`, `arp_keep_req`, `song.rec`, `song.solo`): at most 8 tracks
-   including the drum track (7 strips) unless widened.
-7. `NVOICE` is both the per-part pool and the shared budget ("cannot happen with 3 parts"): 8 strips need a
-   separate, larger total budget.
+   including the drum track (7 strips) unless widened. With 4 strips (the plan) they fit: no change.
+7. `NVOICE` is both the per-part pool and the shared budget ("cannot happen with 3 parts"): 4 strips need a
+   separate total budget (hook).
 8. Voice shedding is in the FM-1's audio ISR (`audio.c`), not in `mix_block`: the port does its own, on sustained
    load (`shed_voice()`).
 9. Second core: `voice.c` can hand half the voices to CPU1 (`cpu1_run` / `cpu1_wait`). Off in the port at first; the
@@ -76,10 +76,11 @@ has a host double (`tests/cpu1_host.c`, inline or as a thread).
 
 ## Port plan (proposed)
 
-**Strips.** 8 strips (2 × 4 cards, as Tonitor), each a full Clipper part: engine, preset, its own voices, effects
-chain, sends. `NPART` 8 via hooks, the bit masks widened, a total voice budget separate from the per-part pool (start:
-8 per strip, 32 in total; set from the tablet's load figures). The LAYER / SPLIT / MULTI feature is dropped (strips
-replace it). Alternative if CPU is tight: 6 strips.
+**Strips.** 4 strips (the user's choice: Clipper is a playing synth, not a drone synth), each a full Clipper part:
+engine, preset, its own voices, effects chain, sends. `NPART` 4 via a hook (`NTRK` 5 with the unused drum track: the
+`uint8_t` track masks still fit), a total voice budget separate from the per-part pool (start: 8 per strip, 16 in
+total; set from the tablet's load figures). The LAYER / SPLIT / MULTI feature is dropped (strips replace it). Four
+cards side by side, each with room for more than Tonitor's eight faders.
 
 **MIDI.** Per-strip channel (default strip n = channel n, 0 = off), octave transpose, velocity; pitch bend, mod
 wheel, pressure, sustain, expression per strip (`ctl_part` per part); the CC map on each strip's channel; MPE off.
@@ -94,9 +95,9 @@ GRAIN's USR1..4, WAVE's USR1..4). The app imports WAV files from the tablet (fil
 firmware's slot format (the editor's / `tools/fm1_sample_upload.py`'s conversion, ported) and hands the core a RAM
 image (`SMP_USER_XIP` is already a hook: the host tests use it). Slots are saved with the setup. Phase 3 or 4.
 
-**USB audio (asked for; replaced):** the FM-1's USB audio makes it a sound card for a computer. An Android app cannot
+**USB audio (out to a USB audio interface on the tablet):** the FM-1's USB audio makes it a sound card for a computer. An Android app cannot
 make the tablet a USB audio device. What the app offers instead: playing out through a USB audio interface plugged
-into the tablet (Oboe uses it as the output; an output picker on the MONITOR page), and recording the master output
+into the tablet (Oboe uses it as the output; an output picker on the MONITOR page, the user's choice), and recording the master output
 to a WAV file in app storage.
 
 **Dropped:** step sequencer, arpeggiator (pending the user's decision), chords / scales on the keys, song / arranger,
