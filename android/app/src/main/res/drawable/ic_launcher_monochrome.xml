@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon: four faders in the strips' colours, in a ring. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M23.38,54 a30.62,30.62 0 1 0 61.25,0 a30.62,30.62 0 1 0 -61.25,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:fillColor="#00000000" />
+    <path android:pathData="M38.50,44.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v26.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-26.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M47.50,34.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v36.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-36.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M56.50,40.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v30.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-30.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M65.50,30.00 h2.00 a2.0,2.0 0 0 1 2.0,2.0 v40.00 a2.0,2.0 0 0 1 -2.0,2.0 h-2.00 a2.0,2.0 0 0 1 -2.0,-2.0 v-40.00 a2.0,2.0 0 0 1 2.0,-2.0 z" android:fillColor="#FFFFFFFF" />
+</vector>

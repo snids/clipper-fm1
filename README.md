@@ -52,6 +52,12 @@ SLOOP is a groovebox. **Clipper is a synthesizer** with 23 engines and 407 sound
 
 **The web editor** (Chrome or Edge, nothing to install): every parameter live; a pro step sequencer (tools, generators, velocity lanes, a pattern library); the whole HYBRID and FMX patches; the MOD SEQ's lanes; the tuning and `.scl` files; DX7 banks; your own wavetables; a sound library, undo / compare / A-B / randomize tools; backups of the whole FM-1.
 
+## Clipper for Android (in progress)
+
+The same synth as an Android tablet app: four strips, each a whole Clipper instrument on its own MIDI channel,
+played by MidiSeq or a controller. The app is in `android/` (how to build and test it: `android/README.md`), its core
+in `firmware/port/`; open work and the testing checklist are in `NOTES.md`.
+
 ## New in 1.3.1: the newer flash chip
 
 FM-1 units sold recently (mostly on AliExpress) carry a UC25HQ80 flash chip (JEDEC ID 0xB36014) instead of the Puya P25Q80 (0x856014): the same size, the same commands. Clipper only knew the old one, so on these units nothing was saved ("flash error": projects, presets and settings stayed in RAM) and the update loader refused to install. 1.3.1 knows both, in the firmware, the USB rescue and the update loader (`firmware/hal/fm1_flash_id.h`). Nothing else changes. Thanks to Sven (The Firmware Hub) for the heads-up.

@@ -5,9 +5,9 @@ Move fixed items to **Done**.
 
 ## Status
 
-Phase 1 (core library) done: `firmware/port/` (see its README), `tests/port/clipper_cli.c`, hooks in
-`firmware/src`, the port's checks in `tests/run_tests.sh`. Next: Phase 2, the Android project and sound on the
-tablet.
+Phase 2 (sound on the tablet) written: the Android project in `android/` (see its README) with a plain test
+screen. **Waiting for the user's first build and test** (Kotlin and Gradle are not compiled in the cloud session):
+build errors and the testing checklist below. Next: Phase 3, the real interface.
 
 ## Phase 0: assessment of Clipper 1.3.1
 
@@ -138,6 +138,9 @@ interface, 4 refinement from testing.
 
 ## Not verified in the cloud session
 
+- The Android app (`android/`): Kotlin and Gradle never compiled here. `native-lib.cpp` is syntax-checked against
+  Oboe 1.9.0's headers with a desktop compiler, and `tests/port/jni_names.py` checks the Kotlin calls against the JNI
+  functions; the build files are Tonitor's (which built in December 2026), renamed.
 - The FM-1 build itself (no JieLi toolchain here): the hooks' defaults keep its sources as they were, and the host
   tests (golden audio hashes included) pass, but `tests/target_budget.py` (the render loops' instruction counts in
   `build/felucca.dis`) was not run. `wave_osc` now takes its table as a parameter: rerun it after `./build.sh`.
@@ -151,7 +154,25 @@ interface, 4 refinement from testing.
 
 ## Testing checklist
 
-(filled in from Phase 2)
+Phase 2 (the test screen; also in `android/README.md`). For anything that fails: what you did, what you expected,
+what happened.
+
+1. The app opens full screen, four strips side by side; the status line says the audio rate and the load.
+2. HOLD C4 on each strip plays its default sound (1 HYBRID, 2 DIGITAL, 3 JUNO, 4 ACID); the meter moves; voices
+   count up and down.
+3. ENGINE: choose a few engines on a strip; each plays its first sound. SOUND: step through an engine's sounds.
+4. BROWSE BY KIND: choose a sound from another engine; the strip's ENGINE and SOUND follow.
+5. HOLD CHORD on all four strips at once: the **load** and **peak** in the status line, and any crackle (decides the
+   voice count: now 8 per strip, 16 at once).
+6. A USB or Bluetooth MIDI keyboard: listed in the status line; plays the strip on its channel (the light flashes);
+   program change and CC 0 pick sounds; pitch bend, mod wheel, sustain.
+7. MidiSeq: "Clipper Synth" is a MIDI device; channels 1-4 play strips 1-4; arpeggiated sounds follow its clock and
+   START / STOP.
+8. Octave − / +: notes move by octaves; a note held across a change still stops.
+9. Two strips on one channel both play; CH OFF: silent to MIDI.
+10. MidiSeq in front, screen off and on: the sound continues.
+11. Close the app and open it again: sounds, channels and levels come back.
+12. Unplug / plug headphones or a USB audio interface while playing: the sound follows the output.
 
 ## Done
 
@@ -161,3 +182,8 @@ interface, 4 refinement from testing.
   `clipper_cli` (`check`, `threads`, `midi`) in `tests/run_tests.sh` with ASan + UBSan and the `gen/` check.
   Found and fixed on the way: strip 2's arp never ran (its MIDI took the MULTI layer's path, straight to the voices: hooked), FM6
   patches need the main loop's `fm6_poll` (now in `cl_tick`), WAVE's single table cache.
+- Phase 2: the Android project (`android/`, from Tonitor's: AGP 9.5.1, Gradle 9.6.0, Oboe 1.9.0, views in code):
+  Oboe stream at 44.1 kHz with resampling and a performance hint, JNI for the whole core interface, the control
+  thread with a 10 ms core tick, the state file, "Clipper Synth" MIDI device service, USB / Bluetooth controllers,
+  a MIDI parser that passes clock and START / STOP on, the test screen; `tests/port/jni_names.py` in
+  `tests/run_tests.sh`.
