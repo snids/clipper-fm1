@@ -60,6 +60,8 @@ what happened.
    folder you choose (Downloads), RENAME, DELETE (asks first). Leaving the app while recording stops and keeps it.
 6. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing (also while recording).
+7. PATCHES, INITIALIZE: each strip gets a random engine and sound (four different engines; the message names
+   them); channels 1-4 and the master as at the start. Again: a new draw.
 
 ## Done
 

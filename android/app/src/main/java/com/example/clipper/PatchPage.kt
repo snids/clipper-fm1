@@ -196,12 +196,21 @@ class PatchPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         }
     }
 
-    // Everything back to the start: the four first sounds (HYBRID, DIGITAL, JUNO, ACID) on channels 1-4, the master's
-    // defaults. Saved patches and setups stay.
+    // Everything back to the start (channels 1-4, the master's defaults), then each strip a random engine and one of
+    // its sounds, a different engine per strip. Saved patches and setups stay.
     private fun askInitialize() {
-        confirm("Initialize? All four strips and the master go back to the start (saved patches and setups stay). " +
-            "Save the setup first to keep it.", "INITIALIZE") {
-            Engine.post({ ClipperBridge.reset() }) { say("initialized") }
+        confirm("Initialize? All four strips and the master go back to the start, each strip with a random engine " +
+            "and sound (saved patches and setups stay). Save the setup first to keep it.", "INITIALIZE") {
+            Engine.post({
+                ClipperBridge.reset()
+                val engines = (0 until ClipperBridge.engines()).shuffled()
+                (0 until ClipperBridge.STRIPS).joinToString(", ") { s ->
+                    val e = engines[s % engines.size]
+                    val p = (0 until maxOf(1, ClipperBridge.presets(e))).random()
+                    ClipperBridge.setSound(s, e, p)
+                    "${ClipperBridge.engineName(e)} ${ClipperBridge.presetName(e, p)}"
+                }
+            }) { names -> say("initialized: $names") }
         }
     }
 

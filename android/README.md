@@ -46,7 +46,7 @@ message, a light per channel, and the CCs a strip answers to.
 name; tap a name to load it onto the chosen strip (it keeps its MIDI channel, octave and mute). Setups at the right:
 **SAVE SETUP** saves everything (the four strips with their channels and octaves, the master); tap a name to load it
 (it asks first). Each can be renamed or deleted. **INITIALIZE** (it asks first) puts everything back to the start:
-strips 1-4 HYBRID, DIGITAL, JUNO, ACID on channels 1-4, the master's defaults; saved patches and setups stay. They
+channels 1-4, the master's defaults, and each strip a random engine and sound (four different engines); saved patches and setups stay. They
 are files in the app's own storage, so uninstalling the app removes them.
 
 **Page 6, SAMPLES:** the four user slots at the left, USR1-USR4, as on the FM-1. **LOAD SAMPLE…** takes a WAV file
@@ -99,6 +99,8 @@ expected, what happened.
    folder you choose (Downloads), RENAME, DELETE (asks first). Leaving the app while recording stops and keeps it.
 6. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
    playing (also while recording).
+7. PATCHES, INITIALIZE: each strip gets a random engine and sound (four different engines; the message names
+   them); channels 1-4 and the master as at the start. Again: a new draw.
 
 ## What is where
 
