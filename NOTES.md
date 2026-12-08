@@ -141,9 +141,6 @@ interface, 4 refinement from testing.
 
 - Phase 2 checklist items 6 (USB / Bluetooth MIDI keyboard: channel, program change, bend, mod wheel, sustain) and
   12 (headphones / USB audio interface plugged in while playing): not tried on the tablet yet.
-- Load with all 32 voices on the tablet (phase 3 checklist 7): not measured yet. Desktop costs per engine (16 voices,
-  four strips of one engine): HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under
-  1.3 %, ANALOG / LOFI / VPS about 0.4 %.
 - The phase 3 Kotlin (pages, controls, outputs, patches) has not been compiled anywhere yet.
 - The Android app (`android/`): Kotlin and Gradle never compiled here. `native-lib.cpp` is syntax-checked against
   Oboe 1.9.0's headers with a desktop compiler, and `tests/port/jni_names.py` checks the Kotlin calls against the JNI
@@ -178,7 +175,7 @@ what happened.
    effects act.
 5. MASTER · MONITOR: master, tuning, monitor, MIDI; AUDIO OUTPUT lists the outputs.
 6. PATCHES, INITIALIZE: asks; everything back to the start; saved patches still listed.
-7. Load and peak with four strips holding big chords (32 voices); any crackle.
+7. (done: under 20 % with 32 voices)
 8. At home: a MIDI keyboard; a USB audio interface chosen, unplugged and plugged back while playing.
 
 ## Done
@@ -207,3 +204,6 @@ what happened.
   and sends, the master delay, chorus, reverb, EQ and dynamics); MASTER · MONITOR is the master, tuning (kept: it
   applies to every note played) and the monitor; INITIALIZE on PATCHES (`cl_reset`: the state as at the start,
   checked byte for byte in `clipper_cli check`; the tuning and bend range are restored too).
+- Voices: 32 (8 per strip) confirmed on the tablet: under 20 % load with four strips holding big chords (16 voices
+  had measured 13 %, peak 15 %). Desktop costs per engine for reference (16 voices, four strips of one engine):
+  HYBRID 2.5 %, JUNO 2.1 %, FMX 1.6 %, PHYS / VOICE / STRINGS 1.4 %, the rest under 1.3 %.
