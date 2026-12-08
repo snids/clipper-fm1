@@ -591,6 +591,7 @@ static void hy_block(track_t *t)
     int16_t slot = t->p[P_E3];
     if (p >= NPART)
         return;
+    RING_ACQUIRE();                                  /* (the generation, then the patch) */
     if (hy_gen[p] != hy_gen_seen[p]) {               /* the editor's: until PTCH is turned */
         hy_gen_seen[p] = hy_gen[p];
         hy_cur[p] = hy_in[p];

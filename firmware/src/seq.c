@@ -2982,6 +2982,9 @@ static void seq_tick(track_t *t, uint32_t adv)
 /* MIDI in: the track a channel plays (0..15) */
 static track_t *midi_track(uint32_t ch)
 {
+#if PORT_STRIPS
+    return ch < NPART ? &trk[ch] : 0;                 /* (the port: channel k plays strip k; firmware/port maps them) */
+#endif
 #if CLIPPER_SYNTH
     if (layer_multi() && ch + 1u == layer_ch())
         return &trk[1];                               /* 0.6, MULTI: the layer's own channel */
@@ -3510,9 +3513,12 @@ static void events_block(uint32_t n)
 #endif
     strum_block(n);                                   /* (voice.c: the strummed notes due) */
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
-        uint32_t pkt = midi_in_q[mi_r % MQ], st = (pkt >> 8) & 0xF0u, ch = (pkt >> 8) & 0x0Fu;
-        uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
+        uint32_t pkt, st, ch, d1, d2;
         track_t *t;
+        RING_ACQUIRE();                               /* (the index, then the slot) */
+        pkt = midi_in_q[mi_r % MQ];
+        st = (pkt >> 8) & 0xF0u, ch = (pkt >> 8) & 0x0Fu;
+        d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         mi_r++;
         if ((pkt & 15u) == 0xFu) {                    /* clock / transport: cable 0 USB, 1 TRS */
             mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
@@ -3564,7 +3570,7 @@ static void events_block(uint32_t n)
             if (st == 0x90u && d2)
                 drum_input(lane_of_note(d1), vel_lvl(d2), 0, 1);
 #if CLIPPER_SYNTH
-        } else if (t == &trk[1]) {                    /* 0.6, MULTI: the layer's channel plays it, nothing else */
+        } else if (!PORT_STRIPS && t == &trk[1]) {    /* 0.6, MULTI: the layer's channel plays it, nothing else */
             if (st == 0x90u && d2)
                 trk_note_on1(t, d1, d2);
             else
@@ -3613,7 +3619,7 @@ static void events_block(uint32_t n)
         seq_tick(&trk[i], adv);
     click_tick();
     roll_block(adv);
-    for (i = 0; i < (CLIPPER_SYNTH ? 1u : NPART); i++)
+    for (i = 0; i < (CLIPPER_SYNTH && !PORT_STRIPS ? 1u : NPART); i++)   /* (the port: every strip's arp) */
         arp_tick(&trk[i], adv);
 #if CLIPPER_SYNTH
     for (i = 0; i < NPART; i++)

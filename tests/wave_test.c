@@ -34,7 +34,7 @@ static void build(int32_t table)
     int guard = 0;
     trk[0].eng_req = ENGI_WAVE;
     trk[0].p[P_E0] = (int16_t)table;
-    while (wt_have != table && guard++ < 100)
+    while (wt_have[0] != table && guard++ < 100)
         wt_service();
 }
 
@@ -61,7 +61,7 @@ static void t_mips(void)
         for (f = 0; f < WT_NF; f += 5) {
             for (l = 0; l < WT_LEVELS; l++) {
                 uint32_t N = 1024u >> l, H = 128u >> l, h;
-                const int16_t *x = &wt_mip[f][WT_OFF[l]];
+                const int16_t *x = &wt_mip[0][f][WT_OFF[l]];
                 double tot = 0, above = 0;
                 for (h = 1; h < N / 2; h++) {
                     double re, im, a = harm(x, N, h, &re, &im);
@@ -126,7 +126,7 @@ static double alias_db(uint32_t table, int32_t posq)
     for (i = 0; i < NA; i += CTL) {
         for (k = 0; k < CTL; k++)
             y[i + k] = 0;
-        wave_osc(y + i, CTL, &ph, inc, pos, 32767);
+        wave_osc((const int16_t (*)[WT_PTS])wt_mip[0], y + i, CTL, &ph, inc, pos, 32767);
     }
     for (i = 0; i < NA; i++)
         mean += y[i];
@@ -208,7 +208,7 @@ static void t_building(void)
     double r0, r1, r2;
     char w[140];
     setup(0);
-    wt_have = -1, wt_building = -1;
+    wt_have[0] = -1, wt_building[0] = -1;
     trk[0].p[P_E0] = 0;
     r0 = play(57, 8, 0, 0, 0);                       /* nothing built, no service: silent */
     build(0);
@@ -328,7 +328,7 @@ static void t_user(void)
     wt_user_scan(0);
     build(WT_NFACTORY);
     {
-        double re, im, a3 = harm(&wt_mip[3][0], 1024, 3, &re, &im), a1 = harm(&wt_mip[3][0], 1024, 1, 0, 0);
+        double re, im, a3 = harm(&wt_mip[0][3][0], 1024, 3, &re, &im), a1 = harm(&wt_mip[0][3][0], 1024, 1, 0, 0);
         snprintf(w, sizeof w, "USR1 with a wavetable: its spectrum built (3rd harmonic %.0f, 1st %.0f)", a3, a1);
         check(w, fabs(a3 - 29000) < 50 && a1 < 5);
     }
@@ -338,7 +338,7 @@ static void t_user(void)
     h->nh = 99;                                      /* a broken header */
     wt_user_scan(0);
     snprintf(w, sizeof w, "a broken header is not a table (and the built one is dropped)");
-    check(w, !wt_user_ok[0] && wt_have != WT_NFACTORY);
+    check(w, !wt_user_ok[0] && wt_have[0] != WT_NFACTORY);
 }
 
 static void t_bounded(void)

@@ -203,7 +203,7 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < VOICE_BUDGET)
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
@@ -225,14 +225,14 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     int32_t bd = 0x7FFFFFFF;
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note) {
-            if (t->v[i].stage == 4u && voices_busy() >= NVOICE)
+            if (t->v[i].stage == 4u && voices_busy() >= VOICE_BUDGET)
                 voice_room(t, 0);                       /* (SLOOP 2.8.3) a voice fading out (given up) sounds again: within the
                                                          * budget of NVOICE, as a new one (after Melodee's voice_reuse) */
             return &t->v[i];
         }
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    if (nfree && voices_busy() >= VOICE_BUDGET) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)
@@ -529,7 +529,7 @@ static int puni_taken(const uint32_t *idx, uint32_t n, uint32_t i)
 static uint32_t puni_pick(track_t *t, const uint32_t *idx, uint32_t n, uint32_t np)
 {
     uint32_t i, best = np, low = lowest_held(t);
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < VOICE_BUDGET)
         for (i = 0; i < np; i++)
             if (!t->v[i].active && !puni_taken(idx, n, i))
                 return i;

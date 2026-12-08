@@ -5,7 +5,9 @@ Move fixed items to **Done**.
 
 ## Status
 
-Phase 0 (assessment) done; plan below waiting for the user's approval. No port code written yet.
+Phase 1 (core library) done: `firmware/port/` (see its README), `tests/port/clipper_cli.c`, hooks in
+`firmware/src`, the port's checks in `tests/run_tests.sh`. Next: Phase 2, the Android project and sound on the
+tablet.
 
 ## Phase 0: assessment of Clipper 1.3.1
 
@@ -74,7 +76,7 @@ has a host double (`tests/cpu1_host.c`, inline or as a thread).
 10. Flash-only data: user sample slots / user wavetables (XIP pointers): stubbed empty. SAMPLE and GRAIN use
     Clipper's own synthesized sets (generated header), so they still work.
 
-## Port plan (proposed)
+## Port plan (approved)
 
 **Strips.** 4 strips (the user's choice: Clipper is a playing synth, not a drone synth), each a full Clipper part:
 engine, preset, its own voices, effects chain, sends. `NPART` 4 via a hook (`NTRK` 5 with the unused drum track: the
@@ -127,7 +129,18 @@ interface, 4 refinement from testing.
 
 ## Bugs
 
-(none yet)
+- Upstream (not the port's): `tests/run_tests.sh`'s editor fuzz under ASan does not link since 1.3.1
+  (`project.c` `persist_boot` uses `FL_JEDEC_OK`, which the fuzz harness never gets from
+  `firmware/hal/fm1_flash_id.h`). Every other host test passes, before and after the port's hooks.
+- For Phase 3 (user samples): `eng_sample.c` rebases a slot's zones as a 32-bit offset from `SMP_DATA`
+  (`(uint32_t)(uintptr_t)` of two pointers). On a 64-bit tablet the RAM slots may lie below `SMP_DATA` or more
+  than 4 GB away: give the slots a place the offsets work from (or a hook for the base) before filling them.
+
+## Not verified in the cloud session
+
+- The FM-1 build itself (no JieLi toolchain here): the hooks' defaults keep its sources as they were, and the host
+  tests (golden audio hashes included) pass, but `tests/target_budget.py` (the render loops' instruction counts in
+  `build/felucca.dis`) was not run. `wave_osc` now takes its table as a parameter: rerun it after `./build.sh`.
 
 ## Ideas
 
@@ -143,3 +156,8 @@ interface, 4 refinement from testing.
 ## Done
 
 - Phase 0: blueprint saved, `CLAUDE.md` and `NOTES.md` created, firmware assessed.
+- Phase 1: the core (`firmware/port/clipper_core.[ch]`, `gen/`, `tools/port_gen.sh`); hooks `NPART`,
+  `PORT_STRIPS`, `VOICE_BUDGET`, `WT_CACHES`, `RING_PUBLISH` / `RING_ACQUIRE` (FM-1 defaults unchanged);
+  `clipper_cli` (`check`, `threads`, `midi`) in `tests/run_tests.sh` with ASan + UBSan and the `gen/` check.
+  Found and fixed on the way: strip 2's arp never ran (its MIDI took the MULTI layer's path, straight to the voices: hooked), FM6
+  patches need the main loop's `fm6_poll` (now in `cl_tick`), WAVE's single table cache.

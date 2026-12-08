@@ -22,12 +22,19 @@
 #define WT_LEVELS 7u
 #define WT_PTS (1024u + 512u + 256u + 128u + 64u + 32u + 16u)   /* a frame's band-limited copies, 2032 points */
 static const uint16_t WT_OFF[WT_LEVELS] = {0, 1024, 1536, 1792, 1920, 1984, 2016};
-static int16_t wt_mip[WT_NF][WT_PTS] __attribute__((section(".pool")));   /* 64 KB */
-static volatile int16_t wt_have = -1;            /* the table in wt_mip, complete (-1: none, or being built) */
+/* the copies in RAM: one table on the FM-1 (the instrument's); the Android port keeps one per strip (WT_CACHES NPART):
+ * cache c serves part c % WT_CACHES */
+#ifndef WT_CACHES
+#define WT_CACHES 1u
+#endif
+#define WT_CI(part) ((uint32_t)(part) % WT_CACHES)
+static int16_t wt_mip[WT_CACHES][WT_NF][WT_PTS] __attribute__((section(".pool")));   /* 64 KB each */
+static volatile int16_t wt_have[WT_CACHES] = {[0 ... WT_CACHES - 1u] = -1};   /* the table in wt_mip[c], complete
+                                                 * (-1: none, or being built) */
 static int16_t wt_tab_eff[NPART];                /* (0.9) the table each part plays (+ 1; 0: TABL itself): TABL turned
                                                   * under a sound, the part ducks first (fx.c part_duck), then this */
-static int16_t wt_building = -1;                 /* the table being built, frame by frame */
-static uint8_t wt_next;                          /* its next frame */
+static int16_t wt_building[WT_CACHES] = {[0 ... WT_CACHES - 1u] = -1};   /* the table being built, frame by frame */
+static uint8_t wt_next[WT_CACHES];               /* its next frame */
 #define WT_NALL (WT_NFACTORY + SMP_USER_SLOTS)   /* + USR1..USR4 */
 static const char *const WT_ALL_NAMES[WT_NALL] = {
     "BASIC", "PWM", "HARMON", "ODD", "VOCAL", "RESO", "SYNC", "FM", "FM 2:3", "FOLD", "PD", "DIGITL", "BELL",
@@ -62,11 +69,13 @@ static int wt_user_hdr_ok(const wt_user_hdr_t *h)
  * it is built again */
 static void wt_user_scan(uint32_t k)
 {
+    uint32_t c;
     wt_user_ok[k] = (uint8_t)wt_user_hdr_ok((const wt_user_hdr_t *)SMP_USER_XIP(k));
-    if (wt_have == (int16_t)(WT_NFACTORY + k) || wt_building == (int16_t)(WT_NFACTORY + k)) {
-        wt_have = -1;
-        wt_building = -1;
-    }
+    for (c = 0; c < WT_CACHES; c++)
+        if (wt_have[c] == (int16_t)(WT_NFACTORY + k) || wt_building[c] == (int16_t)(WT_NFACTORY + k)) {
+            wt_have[c] = -1;
+            wt_building[c] = -1;
+        }
 }
 static const int16_t (*wt_spec(uint32_t table, uint32_t f))[2]
 {
@@ -152,13 +161,13 @@ static void wt_ifft(uint32_t N)
             }
     }
 }
-static void wt_build_frame(uint32_t table, uint32_t f)
+static void wt_build_frame(uint32_t c, uint32_t table, uint32_t f)
 {
     const int16_t (*sp)[2] = wt_spec(table, f);
     uint32_t l;
     for (l = 0; l < WT_LEVELS; l++) {
         uint32_t n, h, N = 1024u >> l, H = 128u >> l, h0 = (H * 3u) / 5u;
-        int16_t *d = &wt_mip[f][WT_OFF[l]];
+        int16_t *d = &wt_mip[c][f][WT_OFF[l]];
         if (!sp) {
             for (n = 0; n < N; n++)
                 d[n] = 0;
@@ -182,25 +191,29 @@ static void wt_build_frame(uint32_t table, uint32_t f)
 }
 
 /* the table the instrument plays: track 1's, when it plays WAVE (the synth: one instrument) */
-static int32_t wt_wanted(void);
+static int32_t wt_wanted(uint32_t c);
 /* main loop: build the wanted table, four frames a call (~1 ms on the FM-1; the whole table in four passes of the
- * loop): the voices are silent meanwhile */
+ * loop): the voices are silent meanwhile. (The port: each strip's cache in turn) */
 static void wt_service(void)
 {
-    int32_t want = wt_wanted();
-    uint32_t k;
-    if (want < 0)
-        return;
-    if (want != wt_have && want != wt_building) {        /* a new table: start over */
-        wt_have = -1;
-        wt_building = (int16_t)want;
-        wt_next = 0;
-    }
-    for (k = 0; k < 4u && wt_building >= 0; k++) {
-        wt_build_frame((uint32_t)wt_building, wt_next);
-        if (++wt_next >= WT_NF) {
-            wt_have = wt_building;
-            wt_building = -1;
+    uint32_t c, k;
+    for (c = 0; c < WT_CACHES; c++) {
+        int32_t want = wt_wanted(c);
+        if (want < 0)
+            continue;
+        if (want != wt_have[c] && want != wt_building[c]) {   /* a new table: start over */
+            wt_have[c] = -1;
+            RING_PUBLISH();                              /* (no voice reads it from here on) */
+            wt_building[c] = (int16_t)want;
+            wt_next[c] = 0;
+        }
+        for (k = 0; k < 4u && wt_building[c] >= 0; k++) {
+            wt_build_frame(c, (uint32_t)wt_building[c], wt_next[c]);
+            if (++wt_next[c] >= WT_NF) {
+                RING_PUBLISH();                          /* (the copies before the table's number) */
+                wt_have[c] = wt_building[c];
+                wt_building[c] = -1;
+            }
         }
     }
 }
@@ -229,7 +242,8 @@ static inline uint32_t wt_level(uint32_t inc)
 /* one oscillator of the table into acc[] (+=, at g Q15): frames fi, fi + 1 crossfaded by fr (per sample, Q8), then
  * read between its points with a 4-point cubic (Hermite / Catmull-Rom): with eight points a harmonic its images stay
  * under the table's own band limit (linear interpolation's were ~-45 dB) */
-static void wave_osc(int32_t *acc, uint32_t n, uint32_t *php, uint32_t inc, const int32_t *pos, int32_t g)
+static void wave_osc(const int16_t (*mip)[WT_PTS], int32_t *acc, uint32_t n, uint32_t *php, uint32_t inc,
+                     const int32_t *pos, int32_t g)
 {
     uint32_t l = wt_level(inc), N = 1024u >> l, sh = 22u + l, i, ph = *php;   /* index = ph >> (32 - log2 N) */
     uint32_t off = WT_OFF[l], mask = N - 1u;
@@ -237,7 +251,7 @@ static void wave_osc(int32_t *acc, uint32_t n, uint32_t *php, uint32_t inc, cons
         int32_t pq = pos[i], fi = pq >> 8, fr = pq & 255;
         uint32_t k = ph >> sh;
         int32_t t = (int32_t)((ph >> (sh - 15u)) & 0x7FFFu);       /* Q15 between point k and k + 1 */
-        const int16_t *a = &wt_mip[fi][off], *b = &wt_mip[fi < (int32_t)WT_NF - 1 ? fi + 1 : fi][off];
+        const int16_t *a = &mip[fi][off], *b = &mip[fi < (int32_t)WT_NF - 1 ? fi + 1 : fi][off];
         uint32_t k0 = (k - 1u) & mask, k2 = (k + 1u) & mask, k3 = (k + 2u) & mask;
         int32_t x0 = a[k0] + (((b[k0] - a[k0]) * fr) >> 8), x1 = a[k] + (((b[k] - a[k]) * fr) >> 8);
         int32_t x2 = a[k2] + (((b[k2] - a[k2]) * fr) >> 8), x3 = a[k3] + (((b[k3] - a[k3]) * fr) >> 8);
@@ -264,9 +278,11 @@ static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t sv[2] = {v->s[0], v->s[1]}, ls[4] = {v->s[3], v->s[4], v->s[5], v->s[6]};
     int32_t model = fm_model(t);                     /* (0.9: the filter MODEL, dsp.c fmod_*) */
     fmod_t fm;
+    uint32_t ci = WT_CI(t - trk);                    /* (the port: the strip's own copies) */
     if (n > CTL)
         return;
-    if (wt_have != (int32_t)want) {                  /* not built yet (TABL just turned): silent, phases run on */
+    RING_ACQUIRE();
+    if (wt_have[ci] != (int32_t)want) {              /* not built yet (TABL just turned): silent, phases run on */
         v->ph[0] += inc1 * n;
         v->ph[1] += inc1 * n;
         v->ph[2] += (inc1 >> 1) * n;
@@ -279,9 +295,9 @@ static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         acc[i] = 0;
         pos[i] = p0 + (((p1 - p0) * (int32_t)i) >> CTL_LOG2);
     }
-    wave_osc(acc, n, &v->ph[0], inc1, pos, det ? 16384 : 32767);
+    wave_osc((const int16_t (*)[WT_PTS])wt_mip[ci], acc, n, &v->ph[0], inc1, pos, det ? 16384 : 32767);
     if (det)
-        wave_osc(acc, n, &v->ph[1], inc2, pos, 16384);
+        wave_osc((const int16_t (*)[WT_PTS])wt_mip[ci], acc, n, &v->ph[1], inc2, pos, 16384);
     else
         v->ph[1] += inc1 * n;
     if (sub) {

@@ -242,6 +242,7 @@ static void fm6_sync(const track_t *t)
     int32_t meg, step;
     if (tr >= NPART)
         return;
+    RING_ACQUIRE();                                   /* (the generation, then the patch) */
     if (fm6_eff[tr].ok && fm6_eff[tr].gen == fm6_pgen[tr]) {
         for (k = 0; k < 7u && fm6_eff[tr].e[k] == e[k]; k++)
             ;

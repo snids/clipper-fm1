@@ -321,4 +321,20 @@ else
     echo "== skip web tests (no node)"
 fi
 
+# the Android port's core (firmware/port, tests/port/clipper_cli.c): built as the app builds it (its own generated
+# headers, firmware/port/gen), warnings as errors; every engine and sound, routing, parameters, state, threads
+PORT="${CC_PORT:-cc} -std=gnu11 -O2 -Wall -Wextra -Werror -Ifirmware/port -Ifirmware/port/gen -Ifirmware/src -Ifirmware/hal"
+mkdir -p "$OUT/port"
+rm -f "$OUT/clipper_cli"
+$PORT -o "$OUT/clipper_cli" firmware/port/clipper_core.c tests/port/clipper_cli.c -lm -lpthread || { echo "Android port: build FAILED"; fail=1; }
+run "Android port: every engine and sound, MIDI routing, octave, parameters, CCs, arp per strip, state, load" "$OUT/clipper_cli" check "$OUT/port"
+run "Android port: a real-time audio thread with MIDI and control threads, then an audio stall" "$OUT/clipper_cli" threads 3
+PORT_UB="${CC_UB:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -Ifirmware/port -Ifirmware/port/gen -Ifirmware/src -Ifirmware/hal"
+if $PORT_UB -o "$OUT/clipper_cli_asan" firmware/port/clipper_core.c tests/port/clipper_cli.c -lm -lpthread 2>/dev/null; then
+    run "Android port under ASan + UBSan" "$OUT/clipper_cli_asan" check
+fi
+rm -rf "$OUT/port_gen"
+run "Android port: firmware/port/gen matches the generators (tools/port_gen.sh)" \
+    sh -c "tools/port_gen.sh '$OUT/port_gen' && diff -r firmware/port/gen '$OUT/port_gen' >/dev/null && echo 'gen up to date'"
+
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

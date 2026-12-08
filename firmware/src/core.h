@@ -20,9 +20,19 @@ static volatile uint32_t diag_peak;      /* the worst half (render + TIMER5 in i
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts (Clipper: -DNVOICE=12 / 16) */
 #endif
 #define NPOLY NVOICE
-#define NPART 3                  /* synth parts: tracks 1..3 */
-#define NTRK 4                   /* + the drum track */
-#define TRK_DRUM 3
+#ifndef NPART
+#define NPART 3                  /* synth parts: tracks 1..3 (the Android port: its strips) */
+#endif
+#define NTRK (NPART + 1)         /* + the drum track */
+#define TRK_DRUM NPART
+/* the Android port (firmware/port): NPART strips, each a whole instrument on its own MIDI channel, no layer; 0 = the
+ * FM-1 (one instrument) */
+#ifndef PORT_STRIPS
+#define PORT_STRIPS 0
+#endif
+#ifndef VOICE_BUDGET
+#define VOICE_BUDGET NVOICE      /* voices sounding at once, all parts together (voice.c) */
+#endif
 enum { V_POLY, V_MONO, V_LEGATO, V_UNISON, V_PUNI2, V_PUNI4 };   /* P_VOICE (Clipper 0.3: UNI2 / UNI4, poly unison) */
 static inline int voice_poly(int m) { return m == V_POLY || m >= V_PUNI2; }   /* a note per key, its own voices */
 #define NSTEP 64
@@ -481,7 +491,11 @@ typedef struct {
 
 static track_t trk[NTRK];        /* the instrument: three parts and the drum track */
 static song_t song;
-#if CLIPPER_SYNTH
+#if CLIPPER_SYNTH && PORT_STRIPS
+static inline int layer_multi(void) { return 0; }   /* (the port: strips, no layer) */
+static inline uint32_t ctl_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
+static inline uint32_t layer_ch(void) { return 1; }
+#elif CLIPPER_SYNTH
 /* Clipper 0.6: the layer in MULTI (the two sounds two parts: the layer on its own MIDI channel, its own controls) */
 static inline int layer_multi(void) { return trk[1].p[P_LYMODE] == LY_MULTI; }
 /* the part whose performance controls (bend, mod wheel, pressure, pedal: part_ctl) a track follows: the instrument's,
@@ -529,11 +543,18 @@ static int is_drum(const track_t *t) { return t == TDRUM; }
 static int trk_silent(const track_t *t)
 {
     uint32_t i = (uint32_t)(t - trk);
-    if (CLIPPER_SYNTH && i)      /* Clipper: only the instrument (track 1) sounds, and its layer (track 2) when on */
+    if (PORT_STRIPS && t == TDRUM)
+        return 1;                /* (the port: no drum track) */
+    if (CLIPPER_SYNTH && !PORT_STRIPS && i)      /* Clipper: only the instrument (track 1) sounds, and its layer (track 2) when on */
         return i != 1u || (trk[1].p[P_LYMODE] != LY_LAYER && trk[1].p[P_LYMODE] != LY_SPLIT && trk[1].p[P_LYMODE] != LY_MULTI);
     return t->p[P_MUTE] || (song.solo && !((song.solo >> i) & 1u));
 }
+#ifndef RING_PUBLISH
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
+#endif
+#ifndef RING_ACQUIRE
+#define RING_ACQUIRE() ((void)0) /* index read before the slot (the port: a fence; one core needs none) */
+#endif
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
 /* Two early failed boots -> USB recovery; recovery reset -> mask-ROM UBOOT. */
 #include "bootguard.h"

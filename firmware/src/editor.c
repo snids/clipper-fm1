@@ -119,8 +119,12 @@ UI_SMALL static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or
         usr_zone[k][i].n = 0;                     /* a sounding voice ends instead of reading 0xFF */
 #if CLIPPER_SYNTH
     wt_user_ok[k] = 0;                            /* (a wavetable there: WAVE stops reading it, its copies go) */
-    if (wt_have == (int16_t)(WT_NFACTORY + k))
-        wt_have = -1;
+    {
+        uint32_t c;
+        for (c = 0; c < WT_CACHES; c++)
+            if (wt_have[c] == (int16_t)(WT_NFACTORY + k))
+                wt_have[c] = -1;
+    }
 #endif
     for (i = 0; i < (all ? SMP_USER_SIZE / 0x1000u : 1u) && !rc; i++) {
         rc = fl_erase4k_quiet(ed_smp_slot(k) + i * 0x1000u, &took);

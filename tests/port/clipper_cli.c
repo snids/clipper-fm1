@@ -1,0 +1,837 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The desktop test tool of the Android port's core (firmware/port/clipper_core.h): it uses the public interface
+ * only, so it tests what the app gets.
+ *   clipper_cli check [DIR]        every engine and sound, routing, octave, parameters, CCs, program change, the
+ *                                  arpeggiator on every strip, WAVE on two strips, state, patches, load; WAVs in DIR
+ *   clipper_cli threads [SECS]     a real-time audio thread, MIDI and control from others; then the audio stalls
+ *   clipper_cli midi IN.mid OUT.wav  a standard MIDI file through the strips (channels 1..4) */
+#include <math.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "clipper_core.h"
+
+static int fails;
+static void check(int ok, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#include <stdarg.h>
+static void check(int ok, const char *fmt, ...)
+{
+    va_list a;
+    char b[256];
+    va_start(a, fmt);
+    vsnprintf(b, sizeof b, fmt, a);
+    va_end(a);
+    printf("port: %-96s %s\n", b, ok ? "ok" : "FAIL");
+    fails += !ok;
+}
+
+/* ------------------------------------------------------------------ WAV */
+typedef struct {
+    FILE *f;
+    uint32_t frames;
+} wav_t;
+static void wav_u32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
+static void wav_u16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
+static int wav_open(wav_t *w, const char *path)
+{
+    w->frames = 0;
+    w->f = path ? fopen(path, "wb") : 0;
+    if (!w->f)
+        return path ? -1 : 0;
+    fwrite("RIFF\0\0\0\0WAVEfmt ", 1, 16, w->f);
+    wav_u32(w->f, 16);
+    wav_u16(w->f, 1);
+    wav_u16(w->f, 2);
+    wav_u32(w->f, CL_RATE);
+    wav_u32(w->f, CL_RATE * 4u);
+    wav_u16(w->f, 4);
+    wav_u16(w->f, 16);
+    fwrite("data\0\0\0\0", 1, 8, w->f);
+    return 0;
+}
+static void wav_put(wav_t *w, const float *x, uint32_t frames)
+{
+    uint32_t i;
+    if (!w->f)
+        return;
+    for (i = 0; i < 2u * frames; i++) {
+        float v = x[i] * 32767.0f;
+        int16_t s = (int16_t)(v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : v);
+        fwrite(&s, 2, 1, w->f);
+    }
+    w->frames += frames;
+}
+static void wav_close(wav_t *w)
+{
+    if (!w->f)
+        return;
+    fseek(w->f, 4, SEEK_SET);
+    wav_u32(w->f, 36u + w->frames * 4u);
+    fseek(w->f, 40, SEEK_SET);
+    wav_u32(w->f, w->frames * 4u);
+    fclose(w->f);
+    w->f = 0;
+}
+
+/* ------------------------------------------------------------------ rendering */
+typedef struct {
+    double peak, sum2;
+    uint32_t n, bad, over, zc;
+    float last;
+} stats_t;
+static float buf[2 * 4096];
+static wav_t cur_wav;
+/* render SECS seconds in callbacks of 192 frames (as Oboe), cl_tick every ~10 ms; stats of the left+right mix */
+static void render(double secs, stats_t *st)
+{
+    uint32_t total = (uint32_t)(secs * CL_RATE), done = 0, since_tick = 0;
+    while (done < total) {
+        uint32_t n = total - done < 192u ? total - done : 192u, i;
+        cl_render(buf, n);
+        for (i = 0; i < n; i++) {
+            float l = buf[2 * i], r = buf[2 * i + 1], m = 0.5f * (l + r);
+            if (!isfinite(l) || !isfinite(r)) {
+                if (st)
+                    st->bad++;
+                continue;
+            }
+            if (st) {
+                double a = fabs(l) > fabs(r) ? fabs(l) : fabs(r);
+                if (a > st->peak)
+                    st->peak = a;
+                if (a > 1.0)
+                    st->over++;
+                st->sum2 += (double)m * m;
+                st->n++;
+                if ((st->last < 0.0f && m >= 0.0f))
+                    st->zc++;
+                st->last = m;
+            }
+        }
+        wav_put(&cur_wav, buf, n);
+        done += n;
+        if ((since_tick += n) >= 441u) {
+            since_tick = 0;
+            cl_tick();
+        }
+    }
+}
+
+static void midi3(uint32_t a, uint32_t b, uint32_t c)
+{
+    uint8_t m[3] = {(uint8_t)a, (uint8_t)b, (uint8_t)c};
+    cl_midi(m, 3);
+}
+static void midi2(uint32_t a, uint32_t b)
+{
+    uint8_t m[2] = {(uint8_t)a, (uint8_t)b};
+    cl_midi(m, 2);
+}
+static void midi1(uint32_t a)
+{
+    uint8_t m = (uint8_t)a;
+    cl_midi(&m, 1);
+}
+static void quiet(void)                            /* everything released and rung out */
+{
+    cl_all_notes_off();
+    render(1.5, 0);
+    { int s; for (s = 0; s < CL_STRIPS; s++) cl_meter(s); }
+}
+static int P(const char *k)
+{
+    int i = cl_param_find(k);
+    if (i < 0) {
+        fprintf(stderr, "no parameter %s\n", k);
+        exit(2);
+    }
+    return i;
+}
+static int M(const char *k)
+{
+    int i = cl_master_find(k);
+    if (i < 0) {
+        fprintf(stderr, "no master value %s\n", k);
+        exit(2);
+    }
+    return i;
+}
+static void solo_strip(int s)                      /* only strip s listens (channel s + 1); the others off */
+{
+    int k;
+    for (k = 0; k < CL_STRIPS; k++)
+        cl_set_channel(k, k == s ? s + 1 : 0);
+}
+static void routing_default(void)
+{
+    int k;
+    for (k = 0; k < CL_STRIPS; k++) {
+        cl_set_channel(k, k + 1);
+        cl_set_octave(k, 0);
+    }
+}
+
+/* ------------------------------------------------------------------ check */
+static void check_sounds(const char *dir)
+{
+    int e, p, silent_total = 0, sounds = 0;
+    char path[512];
+    solo_strip(0);
+    for (e = 0; e < cl_engines(); e++) {
+        int np = cl_presets(e), quiet_n = 0, bad = 0, over = 0;
+        double worst = 0.0;
+        char quiet_names[512] = "";
+        if (dir) {
+            snprintf(path, sizeof path, "%s/engine_%02d_%s.wav", dir, e, cl_engine_name(e));
+            wav_open(&cur_wav, path);
+        }
+        for (p = 0; p < np; p++) {
+            stats_t st = {0};
+            cl_set_sound(0, e, p);
+            midi3(0x90, 48, 100);
+            midi3(0x90, 55, 100);
+            midi3(0x90, 64, 90);
+            render(0.6, &st);
+            midi3(0x80, 48, 0);
+            midi3(0x80, 55, 0);
+            midi3(0x80, 64, 0);
+            render(0.25, &st);
+            sounds++;
+            bad += st.bad;
+            over += st.over;
+            if (st.peak > worst)
+                worst = st.peak;
+            if (st.peak < 0.003) {
+                quiet_n++;
+                if (strlen(quiet_names) < 400) {
+                    strcat(quiet_names, " ");
+                    strcat(quiet_names, cl_preset_name(e, p));
+                }
+            }
+            cl_all_notes_off();
+            render(0.05, 0);
+        }
+        wav_close(&cur_wav);
+        silent_total += quiet_n;
+        check(bad == 0 && over == 0 && np > 0 && quiet_n * 4 <= np,
+              "%-8s %3d sounds: finite, within full scale (peak %.2f), %d near silent%s%s", cl_engine_name(e), np, worst,
+              quiet_n, quiet_n ? ":" : "", quiet_names);
+        quiet();
+    }
+    check(sounds >= 400, "every factory sound played: %d", sounds);
+    (void)silent_total;
+}
+
+static void check_routing(void)
+{
+    int s, k;
+    quiet();
+    routing_default();
+    for (s = 0; s < CL_STRIPS; s++)
+        cl_set_sound(s, 0, 0);                    /* ANALOG's first: a steady sound */
+    render(0.1, 0);
+    for (s = 0; s < CL_STRIPS; s++) {
+        int32_t m[CL_STRIPS];
+        int ok = 1;
+        for (k = 0; k < CL_STRIPS; k++)
+            cl_meter(k);
+        midi3(0x90 | (uint32_t)s, 60, 100);
+        render(0.3, 0);
+        for (k = 0; k < CL_STRIPS; k++)
+            m[k] = cl_meter(k);
+        for (k = 0; k < CL_STRIPS; k++)
+            ok &= k == s ? m[k] > 300 : m[k] < 30;
+        check(ok, "MIDI channel %d plays strip %d alone (meters %d %d %d %d)", s + 1, s + 1, m[0], m[1], m[2], m[3]);
+        midi3(0x80 | (uint32_t)s, 60, 0);
+        quiet();
+    }
+    /* two strips on one channel: both play */
+    cl_set_channel(2, 1);
+    for (k = 0; k < CL_STRIPS; k++)
+        cl_meter(k);
+    midi3(0x90, 60, 100);
+    render(0.3, 0);
+    {
+        int32_t a = cl_meter(0), b = cl_meter(2), c = cl_meter(1);
+        check(a > 300 && b > 300 && c < 30, "two strips on channel 1 both play (strips 1 and 3: %d %d; strip 2: %d)", a, b, c);
+    }
+    midi3(0x80, 60, 0);
+    quiet();
+    /* a strip off (channel 0) hears nothing */
+    cl_set_channel(2, 0);
+    midi3(0x92, 60, 100);
+    render(0.3, 0);
+    check(cl_meter(2) < 30, "a strip with its channel off is silent");
+    midi3(0x82, 60, 0);
+    routing_default();
+    quiet();
+}
+
+static double pitch_of(int strip, int oct)         /* zero crossings a second of a held note */
+{
+    stats_t st = {0};
+    cl_set_octave(strip, oct);
+    midi3(0x90 | (uint32_t)strip, 57, 100);
+    render(0.3, 0);
+    render(1.0, &st);
+    midi3(0x80 | (uint32_t)strip, 57, 0);
+    quiet();
+    return st.zc;
+}
+static void check_octave(void)
+{
+    double a, b, c;
+    int e = -1, k;
+    for (k = 0; k < cl_engines(); k++)
+        if (!strcmp(cl_engine_name(k), "WHEEL"))
+            e = k;
+    solo_strip(1);
+    cl_set_sound(1, e < 0 ? 0 : e, 0);
+    a = pitch_of(1, 0);
+    b = pitch_of(1, 1);
+    c = pitch_of(1, -1);
+    check(b > a * 1.8 && b < a * 2.2 && c > a * 0.45 && c < a * 0.55,
+          "octave +1 / -1 on a strip: %.0f / %.0f / %.0f crossings a second", c, a, b);
+    /* a note held across an octave change ends on its note-off */
+    cl_set_octave(1, 0);
+    midi3(0x91, 60, 100);
+    render(0.2, 0);
+    cl_set_octave(1, 2);
+    midi3(0x81, 60, 0);
+    render(1.5, 0);
+    check(cl_voices(1) == 0, "a note held across an octave change is released by its note-off");
+    cl_set_octave(1, 0);
+    routing_default();
+}
+
+static void check_params(void)
+{
+    int i, n = cl_param_count(), ok = 1, okt = 1;
+    cl_set_sound(0, 0, 0);
+    for (i = 0; i < n; i++) {
+        cl_param_info_t in;
+        int32_t keep = cl_get(0, i);
+        cl_param_info(0, i, &in);
+        if (in.min > in.max || keep < in.min || keep > in.max) {
+            printf("port:   %s: range %d..%d, value %d\n", cl_param_key(i), in.min, in.max, keep);
+            ok = 0;
+        }
+        cl_set(0, i, in.max + 1000);
+        ok &= cl_get(0, i) == in.max;
+        cl_set(0, i, in.min - 1000);
+        ok &= cl_get(0, i) == in.min;
+        okt &= cl_param_text(0, i, in.def)[0] != 0 && cl_param_label(0, i)[0] != 0;
+        cl_set(0, i, keep);
+        ok &= cl_get(0, i) == keep;
+    }
+    check(ok, "%d strip parameters: within their ranges, clamped, read back", n);
+    check(okt, "every strip parameter has a label and a value text");
+    ok = 1;
+    for (i = 0; i < cl_master_count(); i++) {
+        cl_param_info_t in;
+        int32_t keep = cl_master_get(i);
+        cl_master_info(i, &in);
+        cl_master_set(i, in.max + 1000);
+        ok &= cl_master_get(i) == in.max;
+        cl_master_set(i, in.min - 1000);
+        ok &= cl_master_get(i) == in.min;
+        ok &= cl_master_text(i, in.def)[0] != 0;
+        cl_master_set(i, keep);
+        ok &= cl_master_get(i) == keep;
+    }
+    check(ok, "%d master values: clamped, read back, texts", cl_master_count());
+    {
+        int e0 = P("E0");
+        char l0[32], l1[32];
+        cl_set_sound(0, 0, 0);
+        snprintf(l0, sizeof l0, "%s", cl_param_label(0, e0));
+        cl_set_sound(0, 1, 0);
+        snprintf(l1, sizeof l1, "%s", cl_param_label(0, e0));
+        check(strcmp(l0, l1) != 0, "the engine's own values carry its names (%s: %s, %s: %s)", cl_engine_name(0), l0,
+              cl_engine_name(1), l1);
+    }
+}
+
+static void check_cc(void)
+{
+    uint32_t c0;
+    int lv = P("LEVEL"), m1 = P("MAC1"), m4 = P("MAC4");
+    cl_set_sound(0, 0, 0);
+    c0 = cl_changes(0);
+    midi3(0xB0, 7, 0);
+    midi3(0xB0, 16, 0);
+    midi3(0xB0, 19, 127);
+    render(0.02, 0);
+    check(cl_get(0, lv) == 0 && cl_get(0, m1) == -64 && cl_get(0, m4) == 127,
+          "CC 7 / 16 / 19 on channel 1 set strip 1's LEVEL, BRITE, SPACE (%d %d %d)", cl_get(0, lv), cl_get(0, m1),
+          cl_get(0, m4));
+    check(cl_changes(0) != c0, "a CC moves the strip's change counter");
+    check(cl_get(1, lv) != 0, "... and not strip 2's");
+    check(cl_param_cc(lv) == 7 && cl_param_cc(m1) == 16, "the CC map: LEVEL 7, BRITE 16");
+    cl_set(0, lv, 104);
+    cl_set(0, m1, 0);
+    cl_set(0, m4, 0);
+}
+
+static void check_program_change(void)
+{
+    int i, want = -1;
+    for (i = 0; i < cl_bank_size(); i++)
+        if (i == 5)
+            want = i;
+    midi3(0xB1, 0, 0);
+    midi2(0xC1, 5);
+    render(0.02, 0);
+    check(cl_engine(1) == cl_bank_engine(want) && cl_preset(1) == cl_bank_preset(want),
+          "program change 6 on channel 2: strip 2 plays the 6th sound of the list (%s %s)",
+          cl_engine_name(cl_bank_engine(want)), cl_preset_name(cl_bank_engine(want), cl_bank_preset(want)));
+    check(cl_bank_size() >= 400, "the sound list by kind holds %d sounds (first %s, last %s)", cl_bank_size(),
+          cl_bank_kind(0), cl_bank_kind(cl_bank_size() - 1));
+}
+
+static int onsets(int strip, double secs)          /* voices starting, in 5 ms steps */
+{
+    int n = 0, last = cl_voices(strip);
+    double t;
+    for (t = 0; t < secs; t += 0.005) {
+        int v;
+        render(0.005, 0);
+        v = cl_voices(strip);
+        n += v > last;
+        last = v;
+    }
+    return n;
+}
+static void check_arp(void)
+{
+    int s, mode = P("ARP_MODE");
+    quiet();
+    routing_default();
+    cl_master_set(M("SYNC"), 0);
+    cl_master_set(M("TEMPO"), 120);
+    for (s = 0; s < CL_STRIPS; s++) {
+        int a, b;
+        cl_set_sound(s, 0, 0);
+        cl_set(s, P("REL"), 0);
+        cl_set(s, mode, 0);
+        midi3(0x90 | (uint32_t)s, 60, 100);
+        midi3(0x90 | (uint32_t)s, 64, 100);
+        midi3(0x90 | (uint32_t)s, 67, 100);
+        a = onsets(s, 1.0);
+        midi3(0x80 | (uint32_t)s, 60, 0);
+        midi3(0x80 | (uint32_t)s, 64, 0);
+        midi3(0x80 | (uint32_t)s, 67, 0);
+        quiet();
+        cl_set(s, mode, 1);                       /* UP */
+        midi3(0x90 | (uint32_t)s, 60, 100);
+        midi3(0x90 | (uint32_t)s, 64, 100);
+        midi3(0x90 | (uint32_t)s, 67, 100);
+        b = onsets(s, 1.0);
+        midi3(0x80 | (uint32_t)s, 60, 0);
+        midi3(0x80 | (uint32_t)s, 64, 0);
+        midi3(0x80 | (uint32_t)s, 67, 0);
+        render(0.5, 0);
+        check(a <= 3 && b >= 6, "strip %d: the arpeggiator runs (chord held: %d note starts in 1 s, ARP UP: %d)", s + 1, a, b);
+        cl_set(s, mode, 0);
+        quiet();
+    }
+    /* the MIDI clock: START and 24 pulses a beat at 150 BPM */
+    {
+        int i, tempo = M("TEMPO");
+        cl_master_set(M("SYNC"), 1);
+        midi1(0xFA);
+        for (i = 0; i < 24 * 8; i++) {
+            midi1(0xF8);
+            render(60.0 / 150.0 / 24.0, 0);
+        }
+        check(abs(cl_master_get(tempo) - 150) <= 2, "MIDI clock at 150 BPM: the tempo follows (%d)", cl_master_get(tempo));
+        midi1(0xFC);
+        render(0.1, 0);
+        cl_master_set(M("SYNC"), 0);
+        cl_master_set(tempo, 120);
+    }
+}
+
+static void check_wave_strips(void)
+{
+    int e = -1, k, s;
+    int32_t m[2];
+    for (k = 0; k < cl_engines(); k++)
+        if (!strcmp(cl_engine_name(k), "WAVE"))
+            e = k;
+    quiet();
+    routing_default();
+    cl_set_sound(0, e, 0);
+    cl_set_sound(1, e, 0);
+    cl_set(0, P("E0"), 0);
+    cl_set(1, P("E0"), 7);
+    render(0.1, 0);
+    for (s = 0; s < 2; s++)
+        cl_meter(s);
+    midi3(0x90, 60, 100);
+    midi3(0x91, 64, 100);
+    render(0.5, 0);
+    m[0] = cl_meter(0);
+    m[1] = cl_meter(1);
+    {
+        char t0[32], t1[32];
+        snprintf(t0, sizeof t0, "%s", cl_param_text(0, P("E0"), cl_get(0, P("E0"))));
+        snprintf(t1, sizeof t1, "%s", cl_param_text(1, P("E0"), cl_get(1, P("E0"))));
+        check(m[0] > 300 && m[1] > 300 && strcmp(t0, t1), "WAVE on two strips with two tables (%s, %s): both sound (%d %d)",
+              t0, t1, m[0], m[1]);
+    }
+    quiet();
+}
+
+static void scramble(void)
+{
+    int s;
+    for (s = 0; s < CL_STRIPS; s++) {
+        cl_set_sound(s, (s * 5 + 3) % cl_engines(), 1);
+        cl_set(s, P("MAC2"), 20 - s);
+        cl_set(s, P("M3_SRC"), 2);
+        cl_set_channel(s, 16 - s);
+        cl_set_octave(s, s - 2);
+    }
+    cl_master_set(M("REV_TYPE"), 2);
+    cl_master_set(M("TUNE_A4"), -8);
+    cl_master_set(M("VOLUME"), 1000);
+}
+static void check_state(void)
+{
+    size_t n = cl_state_size(), m;
+    uint8_t *a = malloc(n), *b = malloc(n), *c = malloc(n);
+    int s;
+    for (s = 0; s < CL_STRIPS; s++) {
+        cl_set_sound(s, (s * 7 + 2) % cl_engines(), 2);
+        cl_set(s, P("LEVEL"), 90 + s);
+        cl_set(s, P("M1_SRC"), 1);
+        cl_set(s, P("M1_DST"), 2);
+        cl_set(s, P("M1_AMT"), -10 * s);
+        cl_set(s, P("ARP_MODE"), s);
+    }
+    cl_set_octave(3, 2);
+    cl_master_set(M("DLY_MODE"), 1);
+    cl_master_set(M("TUNE_SYS"), 3);
+    m = cl_state_save(a, n);
+    check(m == n && n > 1000, "state saved (%zu bytes)", m);
+    scramble();
+    check(cl_state_load(a, n) == 0, "state loaded");
+    cl_state_save(b, n);
+    check(!memcmp(a, b, n), "save, scramble, load: the same state, byte for byte");
+    memcpy(c, a, n);
+    c[0] ^= 0xFF;
+    scramble();
+    cl_state_save(b, n);
+    check(cl_state_load(c, n) < 0 && cl_state_load(a, n - 1) < 0 && cl_state_load(a, 3) < 0,
+          "a broken blob is refused (magic, size)");
+    cl_state_save(c, n);
+    check(!memcmp(b, c, n), "... and changes nothing");
+    memcpy(c, a, n);
+    memset(c + 16 + 4, 0x7F, 40);                 /* out-of-range values in strip 1: clamped */
+    check(cl_state_load(c, n) == 0 && cl_get(0, P("LEVEL")) <= 127, "out-of-range values load clamped");
+    cl_state_load(a, n);
+    /* a strip patch onto another strip: the sound comes, the channel stays */
+    {
+        size_t pn = cl_strip_patch_size();
+        uint8_t *pp = malloc(pn);
+        int ch2 = cl_channel(2);
+        check(cl_strip_patch_save(0, pp, pn) == pn, "strip patch saved (%zu bytes)", pn);
+        check(cl_strip_patch_load(2, pp, pn) == 0 && cl_engine(2) == cl_engine(0) && cl_preset(2) == cl_preset(0) &&
+                  cl_get(2, P("M1_AMT")) == cl_get(0, P("M1_AMT")) && cl_channel(2) == ch2,
+              "strip 1's patch onto strip 3: its sound and values, strip 3's channel kept");
+        pp[1] ^= 1;
+        check(cl_strip_patch_load(2, pp, pn) < 0, "a broken patch is refused");
+        free(pp);
+    }
+    free(a);
+    free(b);
+    free(c);
+    routing_default();
+}
+
+static void check_load(const char *dir)
+{
+    static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
+    char path[512];
+    stats_t st = {0};
+    struct timespec t0, t1;
+    double secs = 4.0, cpu;
+    int s, k;
+    quiet();
+    routing_default();
+    cl_set_sound(0, 12, 0);                       /* HYBRID */
+    cl_set_sound(1, 19, 0);                       /* FMX */
+    cl_set_sound(2, 21, 0);                       /* JUNO */
+    cl_set_sound(3, 13, 0);                       /* WAVE */
+    render(0.2, 0);
+    if (dir) {
+        snprintf(path, sizeof path, "%s/four_strips.wav", dir);
+        wav_open(&cur_wav, path);
+    }
+    for (s = 0; s < CL_STRIPS; s++)
+        for (k = 0; k < 4; k++)
+            midi3(0x90 | (uint32_t)s, (uint32_t)CH[s][k], 100);
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t0);
+    render(secs, &st);
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t1);
+    for (s = 0; s < CL_STRIPS; s++)
+        for (k = 0; k < 4; k++)
+            midi3(0x80 | (uint32_t)s, (uint32_t)CH[s][k], 0);
+    render(1.0, &st);
+    wav_close(&cur_wav);
+    cpu = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9;
+    check(st.bad == 0 && st.over == 0 && st.peak > 0.05,
+          "four strips, four-note chords (HYBRID FMX JUNO WAVE): bounded (peak %.2f), %.1f %% of real time here, load %d %% (peak %d %%), %u voices shed",
+          st.peak, 100.0 * cpu / secs, cl_load(), cl_load_peak(), cl_shed());
+    quiet();
+}
+
+static int cmd_check(const char *dir)
+{
+    cl_init(1234);
+    check(cl_engines() == 23, "23 engines");
+    check_params();
+    check_cc();
+    check_routing();
+    check_octave();
+    check_program_change();
+    check_arp();
+    check_wave_strips();
+    check_state();
+    check_load(dir);
+    check_sounds(dir);
+    printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
+    return fails != 0;
+}
+
+/* ------------------------------------------------------------------ threads */
+static volatile int run_audio = 1, stall_audio, audio_done;
+static uint32_t late, bursts;
+static double worst_us;
+static void *audio_thread(void *arg)
+{
+    static float b[2 * 192];
+    struct timespec next;
+    (void)arg;
+    clock_gettime(CLOCK_MONOTONIC, &next);
+    while (run_audio) {
+        struct timespec a, z;
+        double us;
+        next.tv_nsec += 192L * 1000000000L / CL_RATE;
+        while (next.tv_nsec >= 1000000000L)
+            next.tv_nsec -= 1000000000L, next.tv_sec++;
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, 0);
+        if (stall_audio)
+            continue;
+        clock_gettime(CLOCK_MONOTONIC, &a);
+        cl_render(b, 192);
+        clock_gettime(CLOCK_MONOTONIC, &z);
+        us = (z.tv_sec - a.tv_sec) * 1e6 + (z.tv_nsec - a.tv_nsec) * 1e-3;
+        if (us > worst_us)
+            worst_us = us;
+        late += us > 192e6 / CL_RATE;
+        bursts++;
+    }
+    audio_done = 1;
+    return 0;
+}
+static void *midi_thread(void *arg)
+{
+    uint32_t i = 0;
+    (void)arg;
+    while (run_audio) {
+        uint32_t ch = i % 4u, n = 48u + (i * 7u) % 36u;
+        midi3(0x90 | ch, n, 90);
+        nanosleep(&(struct timespec){0, 3000000}, 0);
+        midi3(0x80 | ch, n, 0);
+        if (!(i % 13u))
+            midi3(0xB0 | ch, 16u + i % 4u, i % 128u);
+        if (!(i % 29u))
+            midi3(0xE0 | ch, 0, 64u + i % 32u);
+        i++;
+    }
+    return 0;
+}
+static double now_s(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec * 1e-9;
+}
+static int cmd_threads(double secs)
+{
+    pthread_t a, m;
+    double t0, worst_call = 0;
+    uint32_t i = 0;
+    cl_init(0);
+    cl_audio_running(1);
+    pthread_create(&a, 0, audio_thread, 0);
+    pthread_create(&m, 0, midi_thread, 0);
+    t0 = now_s();
+    while (now_s() - t0 < secs) {               /* the control thread: sounds, engines, parameters, ticks */
+        int s = (int)(i % 4u);
+        double c0 = now_s(), d;
+        if (i % 5u == 0)
+            cl_set_engine(s, (int)((i / 5u) % 23u));
+        else
+            cl_set_preset(s, (int)(i % 7u));
+        cl_set(s, (int)(i % (uint32_t)cl_param_count()), (int32_t)(i % 100u));
+        cl_tick();
+        d = now_s() - c0;
+        if (d > worst_call)
+            worst_call = d;
+        nanosleep(&(struct timespec){0, 20000000}, 0);
+        i++;
+    }
+    check(bursts > 0, "%.0f s with a real-time audio thread, MIDI and %u control changes: %u bursts, %u late, worst %.0f us, worst control call %.1f ms",
+          secs, i, bursts, late, worst_us, worst_call * 1e3);
+    stall_audio = 1;                               /* the stream lost without a word: control must not hang */
+    nanosleep(&(struct timespec){0, 50000000}, 0);
+    {
+        double c0 = now_s();
+        int k;
+        for (k = 0; k < 40; k++) {
+            cl_set_sound(k % 4, k % 23, 0);
+            cl_tick();
+        }
+        check(now_s() - c0 < 5.0, "audio stalled: 40 new sounds still return (%.2f s)", now_s() - c0);
+    }
+    run_audio = 0;
+    pthread_join(a, 0);
+    pthread_join(m, 0);
+    cl_audio_running(0);
+    printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
+    return fails != 0;
+}
+
+/* ------------------------------------------------------------------ midi file */
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static uint32_t vlq(const uint8_t *p, size_t *o, size_t n)
+{
+    uint32_t v = 0;
+    while (*o < n) {
+        uint8_t b = p[(*o)++];
+        v = v << 7 | (b & 127u);
+        if (!(b & 128u))
+            break;
+    }
+    return v;
+}
+typedef struct {
+    uint64_t tick;
+    uint32_t order;
+    uint8_t m[3], len, tempo;
+    uint32_t us;
+} ev_t;
+static int ev_cmp(const void *a, const void *b)
+{
+    const ev_t *x = a, *y = b;
+    return x->tick < y->tick ? -1 : x->tick > y->tick ? 1 : x->order < y->order ? -1 : x->order > y->order;
+}
+static int cmd_midi(const char *in, const char *out)
+{
+    FILE *f = fopen(in, "rb");
+    uint8_t *d;
+    long n;
+    size_t o;
+    uint32_t ntrk, div, t, nev = 0, cap = 1024;
+    ev_t *ev = malloc(sizeof(ev_t) * cap);
+    if (!f)
+        return fprintf(stderr, "cannot read %s\n", in), 1;
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    d = malloc((size_t)n);
+    if (fread(d, 1, (size_t)n, f) != (size_t)n || n < 14 || memcmp(d, "MThd", 4))
+        return fprintf(stderr, "not a MIDI file\n"), 1;
+    fclose(f);
+    ntrk = (uint32_t)(d[10] << 8 | d[11]);
+    div = (uint32_t)(d[12] << 8 | d[13]);
+    if (div & 0x8000u || !div)
+        return fprintf(stderr, "SMPTE time not supported\n"), 1;
+    o = 8 + be32(d + 4);
+    for (t = 0; t < ntrk && o + 8 <= (size_t)n; t++) {
+        size_t end = o + 8 + be32(d + o + 4), p = o + 8;
+        uint64_t tick = 0;
+        uint8_t run = 0;
+        if (memcmp(d + o, "MTrk", 4) || end > (size_t)n)
+            break;
+        while (p < end) {
+            uint8_t st;
+            tick += vlq(d, &p, end);
+            if (p >= end)
+                break;
+            st = d[p];
+            if (st & 0x80u)
+                p++;
+            else
+                st = run;
+            if (st == 0xFFu) {
+                uint8_t type = d[p++];
+                uint32_t l = vlq(d, &p, end);
+                if (type == 0x51 && l == 3) {
+                    if (nev == cap)
+                        ev = realloc(ev, sizeof(ev_t) * (cap *= 2));
+                    ev[nev] = (ev_t){tick, nev, {0}, 0, 1, (uint32_t)(d[p] << 16 | d[p + 1] << 8 | d[p + 2])};
+                    nev++;
+                }
+                p += l;
+            } else if (st == 0xF0u || st == 0xF7u) {
+                p += vlq(d, &p, end);
+            } else {
+                uint8_t len = (st & 0xF0u) == 0xC0u || (st & 0xF0u) == 0xD0u ? 2 : 3;
+                run = st;
+                if (nev == cap)
+                    ev = realloc(ev, sizeof(ev_t) * (cap *= 2));
+                ev[nev] = (ev_t){tick, nev, {st, d[p], len > 2 ? d[p + 1] : 0}, len, 0, 0};
+                nev++;
+                p += len - 1u;
+            }
+        }
+        o = end;
+    }
+    qsort(ev, nev, sizeof *ev, ev_cmp);
+    cl_init(1);
+    routing_default();
+    if (wav_open(&cur_wav, out))
+        return fprintf(stderr, "cannot write %s\n", out), 1;
+    {
+        uint64_t last = 0;
+        double us_per_tick = 500000.0 / div, pend = 0;
+        uint32_t i;
+        for (i = 0; i < nev; i++) {
+            pend += (double)(ev[i].tick - last) * us_per_tick * 1e-6;
+            last = ev[i].tick;
+            if (pend > 0) {
+                render(pend, 0);
+                pend = 0;
+            }
+            if (ev[i].tempo)
+                us_per_tick = (double)ev[i].us / div;
+            else
+                cl_midi(ev[i].m, ev[i].len);
+        }
+        cl_all_notes_off();
+        render(3.0, 0);
+    }
+    wav_close(&cur_wav);
+    printf("midi: %u events -> %s (%.1f s)\n", nev, out, cur_wav.frames / (double)CL_RATE);
+    free(ev);
+    free(d);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc >= 2 && !strcmp(argv[1], "check"))
+        return cmd_check(argc > 2 ? argv[2] : 0);
+    if (argc >= 2 && !strcmp(argv[1], "threads"))
+        return cmd_threads(argc > 2 ? atof(argv[2]) : 5.0);
+    if (argc >= 4 && !strcmp(argv[1], "midi"))
+        return cmd_midi(argv[2], argv[3]);
+    fprintf(stderr, "usage: clipper_cli check [DIR] | threads [SECS] | midi IN.mid OUT.wav\n");
+    return 2;
+}

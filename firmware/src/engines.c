@@ -127,15 +127,21 @@ _Static_assert(ENGI_WAVE == 13u && ENGI_ACID == 14u && ENGI_STRINGS == 15u && EN
                "ENGINES[] order (Clipper)");
 /* (eng_wave.c) the table of the instrument: track 1's, else its layer's (one table in RAM: two WAVE sounds share
  * track 1's); while a sound fades out after a change (voice.c sound_fade_begin) its table stays */
-static int32_t wt_wanted(void)
+static int32_t wt_wanted(uint32_t c)
 {
     uint32_t k;
+#if PORT_STRIPS                                      /* (the port: cache c is strip c's alone) */
+    for (k = c; k < c + 1u && k < NPART; k++) {
+        const track_t *t = &trk[k];
+#else
+    (void)c;
     for (k = 0; k < 2u; k++) {
         const track_t *t = &trk[k];
-        if (k && (t->p[P_LYMODE] != LY_LAYER && t->p[P_LYMODE] != LY_SPLIT && t->p[P_LYMODE] != LY_MULTI))
+#endif
+        if (!PORT_STRIPS && k && (t->p[P_LYMODE] != LY_LAYER && t->p[P_LYMODE] != LY_SPLIT && t->p[P_LYMODE] != LY_MULTI))
             break;
         if (t->xf_on && ENGINES[t->engine % NENGINES] == &ENG_WAVE)
-            return wt_have;
+            return wt_have[WT_CI(k)];
         if (ENGINES[t->eng_req % NENGINES] == &ENG_WAVE)
             return wt_tab_eff[k] ? wt_tab_eff[k] - 1 : (int32_t)((uint32_t)t->p[P_E0] % WT_NALL);   /* (0.9: after the duck) */
     }

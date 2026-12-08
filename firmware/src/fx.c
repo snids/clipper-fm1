@@ -1155,7 +1155,7 @@ static void part_duck(track_t *t, int32_t *b, int32_t *b2, uint32_t n, int32_t f
     uint32_t k;
     if (t->dk_phase == 2u) {                            /* held silent until the change has landed (50 ms at most) */
         uint32_t p = (uint32_t)(t - trk) % NPART;
-        int ready = !part_pending(t, fmw) && (ENGINES[t->engine % NENGINES] != &ENG_WAVE || wt_have == wt_tab_eff[p] - 1);
+        int ready = !part_pending(t, fmw) && (ENGINES[t->engine % NENGINES] != &ENG_WAVE || wt_have[WT_CI(p)] == wt_tab_eff[p] - 1);
         for (k = 0; k < n; k++)
             b[k] = 0;
         if (b2)
@@ -1387,6 +1387,7 @@ static void mix_part(track_t *t, uint32_t n)
 #if CLIPPER_SYNTH
     if (t->xf_snd && t->xf_on && t->xf) {
         int16_t keep[P_E0];
+        RING_ACQUIRE();                                 /* (xf_on, then p_old: voice.c sound_fade_begin) */
         memcpy(keep, t->p, sizeof keep);
         memcpy(t->p, t->p_old, sizeof keep);
         mix_part1(t, n);

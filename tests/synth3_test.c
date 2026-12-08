@@ -450,7 +450,7 @@ static void t_fade(void)
             if (!strcmp(ENGINES[ENGI_WAVE]->presets[i].name, "VOCAL WT")) pb = i;
         }
         sound(0, ENGI_WAVE, pa);
-        while (wt_have != (int16_t)(trk[0].p[P_E0] % WT_NALL) && passes < 100)
+        while (wt_have[0] != (int16_t)(trk[0].p[P_E0] % WT_NALL) && passes < 100)
             wt_service(), passes++;
         trk[0].p[P_DLY] = trk[0].p[P_REV] = trk[0].p[P_CHOR] = 0, trk[0].p[P_SUS] = 127, trk[0].p[P_REL] = 100;
         trk_note_on(&trk[0], 45, 110);
@@ -466,7 +466,7 @@ static void t_fade(void)
                     capt[bl * CTL + j] = o[2 * j];
                 if (bl >= 10u) {
                     wt_service();
-                    if (wt_have != (int16_t)(trk[0].p[P_E0] % WT_NALL))
+                    if (wt_have[0] != (int16_t)(trk[0].p[P_E0] % WT_NALL))
                         passes++;
                 }
             }
@@ -479,9 +479,9 @@ static void t_fade(void)
     }
     {   /* the build: passes of wt_service for a whole table */
         uint32_t n = 0;
-        wt_have = -1, wt_building = -1;
+        wt_have[0] = -1, wt_building[0] = -1;
         trk[0].p[P_E0] = 4;
-        while (wt_have != 4 && n < 100)
+        while (wt_have[0] != 4 && n < 100)
             wt_service(), n++;
         snprintf(w, sizeof w, "WAVE: a whole table built in %u passes of the main loop", n);
         ok(n <= 4u, w);
