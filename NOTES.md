@@ -1,0 +1,126 @@
+# Clipper for Android: notes
+
+Open work for the Android port (see `ANDROID_PORT_BLUEPRINT.md` for the method, `CLAUDE.md` for where things are).
+Move fixed items to **Done**.
+
+## Status
+
+Phase 0 (assessment) done; plan below waiting for the user's approval. No port code written yet.
+
+## Phase 0: assessment of Clipper 1.3.1
+
+**Lineage and shape.** Felucca → SLOOP → Clipper. One compilation unit (`firmware/src/felucca.c`), header-only HAL,
+everything `static`, fixed-point Q15 DSP, 44.1 kHz, blocks of `CTL` = 32 frames, I2S halves of 256. Built as a
+synth (`CLIPPER_SYNTH 1`, the FM-1 default) or as SLOOP's groovebox (`CLIPPER_SYNTH 0`, used by part of the tests).
+23 engines, 407 factory sounds: sounds are **fixed presets** (engine × preset index), not seeds.
+
+**Host harness.** There is no `tests/host/host.c`: the harness is `tests/hostsim.c` plus about 70 test programs run by
+`tests/run_tests.sh` (`HOST_ONLY=1` skips the parts that need the JieLi toolchain). It already links `-lm`. Generated
+headers go to `build/gen/` from `tools/gen_*.py` (Python 3; Pillow for the font, icons and logo). The second core
+has a host double (`tests/cpu1_host.c`, inline or as a thread).
+
+**Layers.**
+
+| Layer | Files | In the port |
+| --- | --- | --- |
+| HAL, boot, loader | `firmware/hal/`, `crt0.S`, `app.ld`, `loader/`, `main.c` | dropped |
+| USB, TRS MIDI, update, recovery, console, editor SysEx | `usb.c`, `midi_uart.c`, `ota.c`, `recovery.c`, `console.c`, `editor*.c` | dropped (the MIDI in queue `midi_in_q` lives in `usb.c`: the port supplies its own) |
+| Screen | `lcd.c`, `gfx.c`, `icons.c`, `ui_draw.c`, `ui_vis.c`, `splash.c` | dropped / stubbed |
+| DSP | `dsp.c`, `engines.c`, `eng_*.c`, `fm6_core.c`, `phys_*.c`, `fx.c` (inserts, chorus, delay, 4 reverbs, DJ filter, limiter), `bus.c` (master EQ, compressor) | **kept unchanged** |
+| Voices, modulation | `voice.c` (voice pool, shared budget, matrix, LFO 2/3, ENV 2, MOD SEQ, MPE, tunings) | **kept**, configured by hooks |
+| Parameters | `params.c` (`TP[]` per part, `GP[]` global: label, format, range, default, value names) | **kept**: gives `tn_param_info` almost for free |
+| Sequencer, arp, MIDI in | `seq.c` (events per block, MIDI in parsing, CC map, arp, sequencer), `arranger.c` | **kept** (MIDI is consumed here, on the audio thread); sequencer and arp left idle |
+| Panel UI | `ui.c`, `ui_synth.c`, `ui_input.c`, `ui_layers.c`, `ui_menu.c`, `ui_song.c`, `ui_studio.c`, `panel.c` | not compiled if possible; the few helpers needed (`apply_preset_to`, `set_engine_of`) re-implemented, as `hostsim.c` does |
+| Persistence | `storage.c`, `project.c`, `upreset.c` | flash dropped; the app saves its own state |
+
+**Seams.**
+
+- Render: `mix_block(int32_t *out, n ≤ CTL)` (`fx.c`): events → each part → sends → buses → master EQ/comp →
+  MASTER → limiter → knee; interleaved stereo Q15. `audio.c` only shifts to 24 bit. `wt_service()` (WAVE's
+  band-limited tables) must run on the main-loop side between blocks.
+- MIDI: 4-byte USB-MIDI packets into `midi_in_q` (ring, `mi_w` / `mi_r`), consumed in `events_block()` on the audio
+  side: notes start inside the render, the control side never has to wait for them. Routing: `midi_track(ch)`.
+- Notes: `trk_note_on(t, note, vel)` / `trk_note_off(t, note)` (`voice.c`).
+- Settings: `trk[i].p[P_COUNT]` (about 160 values per part: level, pan, ADSR, filter env, LFO 1/2/3, ENV 2, the
+  12-slot matrix, INSERT, MOD SEQ, four macros, voice mode, glide, spread, vintage, sends, DIST, the part filter, and
+  the engine's own eight `P_E0..P_E7` with per-engine names) and `song.g[G_COUNT]` (delay, reverb type / size /
+  damping / pre-delay, chorus, master EQ and COMP, DJ filter, DUST, tune, BPM).
+- Sound records: engine + preset + `p[]` + the engine-side patches (HYBRID `hy_cur`, FMX `fmx_cur`, FM6 `fm6_patch`)
+  + the MOD SEQ steps (`t->ms`).
+- CCs: `MIDI_CC_MAP` (`seq.c`: 5 glide, 7 level, 10 pan, 71 resonance, 72/73/75 R/A/D, 74 cutoff, 76–78 LFO,
+  91/93/94 sends) plus 1 mod wheel, 11 expression, 64 sustain, 16–19 macros, 20 MORPH, pitch bend, pressure.
+- Sizes: `NPART` 3 synth parts, `NTRK` 4 (+ the drum track), `NVOICE` 8 (both the per-part pool and the shared
+  budget), `FS` 44100 (`#ifndef`, tables generated for it).
+
+**What breaks with true concurrency or with more parts (each needs a hook, default = FM-1 behaviour).**
+
+1. `midi_in_q` reader (`seq.c` `events_block`): index then slot with no acquire fence → `RING_ACQUIRE()`.
+2. `midi_in_q` producers: USB and UART ISRs on the FM-1; MIDI threads in the port → producer lock.
+3. Patch hand-offs (HYBRID `hy_gen`, FM6 `fm6_pgen`, FMX `fmx_dirty`) rely on `RING_PUBLISH()` → a real fence.
+4. **WAVE's wavetable cache** (`wt_mip`, 64 KB) holds one table, for "the instrument" (tracks 1–2 only:
+   `wt_wanted`). Several strips on WAVE with different tables would fight over it → a cache per strip in the port.
+5. **Single-instrument assumptions of the synth build:** `trk_silent` (only tracks 1–2 sound), `midi_track` (every
+   channel to track 1), `ctl_part` (every part follows part 1's bend / mod wheel / pedal unless MULTI), the LAYER
+   routing in `trk_note_on` and its settings aliased in track 2's pattern parameters (`P_LYMODE` …), `seq.c` loops
+   limited to track 1, the undo history on track 1.
+6. Per-track bit masks are `uint8_t` (`panic_req`, `arp_keep_req`, `song.rec`, `song.solo`): at most 8 tracks
+   including the drum track (7 strips) unless widened.
+7. `NVOICE` is both the per-part pool and the shared budget ("cannot happen with 3 parts"): 8 strips need a
+   separate, larger total budget.
+8. Voice shedding is in the FM-1's audio ISR (`audio.c`), not in `mix_block`: the port does its own, on sustained
+   load (`shed_voice()`).
+9. Second core: `voice.c` can hand half the voices to CPU1 (`cpu1_run` / `cpu1_wait`). Off in the port at first; the
+   host double's thread mode could later give real two-thread rendering on the tablet.
+10. Flash-only data: user sample slots / user wavetables (XIP pointers): stubbed empty. SAMPLE and GRAIN use
+    Clipper's own synthesized sets (generated header), so they still work.
+
+## Port plan (proposed)
+
+**Strips.** 8 strips (2 × 4 cards, as Tonitor), each a full Clipper part: engine, preset, its own voices, effects
+chain, sends. `NPART` 8 via hooks, the bit masks widened, a total voice budget separate from the per-part pool (start:
+8 per strip, 32 in total; set from the tablet's load figures). The LAYER / SPLIT / MULTI feature is dropped (strips
+replace it). Alternative if CPU is tight: 6 strips.
+
+**MIDI.** Per-strip channel (default strip n = channel n, 0 = off), octave transpose, velocity; pitch bend, mod
+wheel, pressure, sustain, expression per strip (`ctl_part` per part); the CC map on each strip's channel; MPE off.
+MIDI clock from MidiSeq sets the tempo (delay times, synced LFOs); a BPM setting otherwise.
+
+**Kept:** all 23 engines and 407 presets, the matrix, LFOs, ENV 2, macros, INSERT, voice modes (POLY / MONO /
+LEGATO / UNISON / UNI2 / UNI4), glide, spread, vintage, tunings, the master effects (chorus, delay MONO / PING /
+TAPE, ROOM / PLATE / HALL / SHIMMER reverbs, EQ, COMP, DJ filter, DUST, limiter).
+
+**Dropped:** step sequencer, arpeggiator, chords / scales on the keys, song / arranger, drum machine, SLICE, USB
+audio, the web editor protocol, user sample and wavetable uploads, UNDO / COMPARE (the app has patches instead).
+
+**UI (blueprint section 8).**
+
+1. **STRIPS:** per card: number, channel, octave − / +, engine and preset menus, ◀ ▶ preset step, MUTE; eight
+   faders: the four macros (BRITE TIMBR MOTN SPACE), two FX faders with an FX button cycling filter / drive →
+   chorus / delay → reverb / insert mix, level, pan; meter.
+2. **SOUND:** strip selector; ADSR and filter envelope; the engine's own eight values (its names); voice mode,
+   glide, spread, vintage; LFO 1/2/3, ENV 2; the 12-slot matrix as a source × destination grid; INSERT.
+3. **MASTER · MONITOR:** delay, reverb, chorus, EQ, COMP, DJ filter, DUST, tune, BPM / clock; load and peak, MIDI
+   lights, last message, CC guide.
+4. **PATCHES:** strip patches and whole setups, as in Tonitor.
+
+**Phases** as in the blueprint: 1 core library and desktop tool (all tested here), 2 sound on the tablet, 3 the real
+interface, 4 refinement from testing.
+
+## Bugs
+
+(none yet)
+
+## Ideas
+
+- Two-thread rendering through the firmware's second-core split (`cpu1_run`), if the tablet's load needs it.
+- Render natively at 48 kHz (tables are generated for 44.1 kHz).
+- DX7 `.syx` banks into FM6 / FMX, Scala `.scl` tunings, user wavetables: the firmware has the code.
+- The MOD SEQ's lanes as an editor page; the firmware's RANDOM (by section) and MORPH on a strip.
+
+## Testing checklist
+
+(filled in from Phase 2)
+
+## Done
+
+- Phase 0: blueprint saved, `CLAUDE.md` and `NOTES.md` created, firmware assessed.
