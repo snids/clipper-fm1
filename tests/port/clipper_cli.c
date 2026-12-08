@@ -764,6 +764,9 @@ static void check_slots(void)
         int32_t m = play_meter(1, 60);
         check(m > 300 && slot_st.over == 0 && slot_st.bad == 0 && !strcmp(nm, "USR2"), "WAVE plays the table in USR2 (meter %d, output peak %.2f, %u over full scale)", m, slot_st.peak, slot_st.over);
     }
+    check(cl_slot_set(0, 57, 0) == 0 && cl_slot_root(0) == 57 && !cl_slot_loop(0) && cl_slot_set(1, 60, 1) == -1 &&
+          cl_slot_set(0, 69, 1) == 0 && cl_slot_root(0) == 69 && cl_slot_loop(0),
+          "a sample's root and loop changed after the import (a wavetable has neither)");
     /* kept in a file and back */
     {
         size_t got = cl_slot_save(0, img, cl_slot_size());

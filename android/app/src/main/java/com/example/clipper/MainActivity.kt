@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MainActivity.kt
 // The screen: a top bar (pages, volume, all notes off) over page 1 (the four strips and the keyboard), page 2 (the chosen strip's
-// sound), page 3 (its effects and the master effects), page 4 (the master and the monitor) or page 5 (patches). It follows the synth: whatever changes a
+// sound), page 3 (its effects and the master effects), page 4 (the master and the monitor), page 5 (patches) or
+// page 6 (samples: the user slots, recordings; REC is on the top bar too). It follows the synth: whatever changes a
 // setting (the screen, a MIDI CC, a program change, a loaded patch) shows within a tenth of a second.
 package com.example.clipper
 
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +17,8 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -32,6 +36,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageEffects: EffectsPage
     private lateinit var pageMaster: MasterPage
     private lateinit var pagePatches: PatchPage
+    private lateinit var pageSamples: SamplesPage
+    private lateinit var recButton: TextView
+    private var wasRecording = false
     private lateinit var tabs: Tabs
     private val cards = ArrayList<StripCard>()
     private val handler = Handler(Looper.getMainLooper())
@@ -45,6 +52,30 @@ class MainActivity : AppCompatActivity() {
     private var masterSeen = -1
     private var masterAgain = false
     private var ticks = 0
+
+    // The system's file pickers: a WAV to load into a slot, a file to save a recording's copy into.
+    private var onOpened: ((Uri) -> Unit)? = null
+    private var onCreated: ((Uri) -> Unit)? = null
+    private val openWavLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val then = onOpened
+        onOpened = null
+        if (uri != null) then?.invoke(uri)
+    }
+    private val createWavLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
+        val then = onCreated
+        onCreated = null
+        if (uri != null) then?.invoke(uri)
+    }
+    private val picker = object : FilePicker {
+        override fun openWav(then: (Uri) -> Unit) {
+            onOpened = then
+            openWavLauncher.launch(arrayOf("audio/*"))
+        }
+        override fun createWav(name: String, then: (Uri) -> Unit) {
+            onCreated = then
+            createWavLauncher.launch(name)
+        }
+    }
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -70,6 +101,7 @@ class MainActivity : AppCompatActivity() {
                     readMaster()
                 }
                 if (page == 3) pageMaster.showStatus(midiInput.connected, now)
+                showRecording()
             }
             handler.postDelayed(this, 50)
         }
@@ -108,6 +140,7 @@ class MainActivity : AppCompatActivity() {
                 pageEffects.setCatalogue(c)
                 pageMaster.setCatalogue(c)
                 pagePatches.setCatalogue(c)
+                pageSamples.setCatalogue(c)
                 volume.bind(c.m("VOLUME"), "VOLUME", "VOLUME")
             }
         }
@@ -117,6 +150,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (Recordings.recording) stopRecording()     // (the file completed: the sound stops with the app)
+        Recordings.stopPlaying()
         keyboard.releaseAll()
         pageSound.keyboard.releaseAll()
         handler.removeCallbacks(refresh)
@@ -165,11 +200,13 @@ class MainActivity : AppCompatActivity() {
         pageEffects = EffectsPage(this) { s -> select(s) }
         pageMaster = MasterPage(this, outputs)
         pagePatches = PatchPage(this) { s -> select(s) }
+        pageSamples = SamplesPage(this, picker) { toggleRecording() }
         pages.addView(pageStrips)
         pages.addView(pageSound)
         pages.addView(pageEffects)
         pages.addView(pageMaster)
         pages.addView(pagePatches)
+        pages.addView(pageSamples)
         root.addView(pages, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
@@ -181,15 +218,20 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), dp(4))
         }
         top.addView(text("CLIPPER", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
-        tabs = Tabs(this, listOf("STRIPS", "SOUND", "EFFECTS", "MASTER · MONITOR", "PATCHES"), 14f) { showPage(it) }
+        tabs = Tabs(this, listOf("STRIPS", "SOUND", "EFFECTS", "MASTER · MONITOR", "PATCHES", "SAMPLES"), 14f) { showPage(it) }
         tabs.views.forEachIndexed { i, t ->
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (i > 0) marginStart = dp(6)
             })
         }
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         volume = ParamControl(this, false, Color.WHITE, { }, masterSend)
-        top.addView(volume, LinearLayout.LayoutParams(dp(340), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
+        top.addView(volume, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dp(16)
+            marginEnd = dp(10)
+        })
+        recButton = button("● REC", 14f) { toggleRecording() }
+        top.addView(recButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         top.addView(button("ALL OFF", 14f) { Engine.post { ClipperBridge.allNotesOff() } })
         return top
     }
@@ -205,6 +247,8 @@ class MainActivity : AppCompatActivity() {
         pageEffects.visibility = if (n == 2) View.VISIBLE else View.GONE
         pageMaster.visibility = if (n == 3) View.VISIBLE else View.GONE
         pagePatches.visibility = if (n == 4) View.VISIBLE else View.GONE
+        pageSamples.visibility = if (n == 5) View.VISIBLE else View.GONE
+        if (n == 5) pageSamples.refresh()
         if (n == 3) pageMaster.showOutputs()
         if (n == 4) pagePatches.refresh()
         tabs.show(n)
@@ -217,6 +261,7 @@ class MainActivity : AppCompatActivity() {
         pageSound.select(i)
         pageEffects.select(i)
         pagePatches.select(i)
+        pageSamples.select(i)
         models[i]?.let {
             pageSound.show(it)
             pageEffects.show(it)
@@ -240,6 +285,34 @@ class MainActivity : AppCompatActivity() {
             pageEffects.show(m)
             volume.show(m.params.getOrNull(volume.index))
         }
+    }
+
+    // ---- recording ----
+
+    private fun toggleRecording() {
+        if (Recordings.recording) {
+            stopRecording()
+        } else if (!Recordings.start(this)) {
+            pageSamples.say("could not start recording")
+        }
+        showRecording()
+    }
+
+    private fun stopRecording() {
+        val name = Recordings.stop()
+        pageSamples.say(if (name != null) "recorded: $name (SAMPLES page)" else "nothing recorded")
+        pageSamples.refreshRecordings()
+    }
+
+    // The REC buttons: red with the time while recording.
+    private fun showRecording() {
+        val on = Recordings.recording
+        if (!on && !wasRecording) return
+        wasRecording = on
+        val secs = if (on) Recordings.seconds() else 0L
+        recButton.text = if (on) "■ ${secs / 60}:${"%02d".format(secs % 60)}" else "● REC"
+        recButton.background = rounded(if (on) 0xFFE0443A.toInt() else CONTROL, dp(4).toFloat())
+        pageSamples.showRecording(on, secs)
     }
 
     // The meter: -60 dB .. 0 dB across the strip.

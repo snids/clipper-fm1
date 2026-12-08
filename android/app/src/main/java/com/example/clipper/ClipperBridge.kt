@@ -91,6 +91,30 @@ object ClipperBridge {
     external fun stripPatchSave(strip: Int): ByteArray?
     external fun stripPatchLoad(strip: Int, data: ByteArray): Boolean   // keeps the strip's channel, octave, mute
 
+    // ---- the user slots USR1-4 (0-3) (control): a WAV as a sample (SAMPLE SET / GRAIN SRC) or a wavetable (WAVE)
+    // import: 0 done, 1 shortened to fit, -1 not a WAV it reads, -2 not a wavetable, -3 slots unusable, -4 too short,
+    // -5 out of memory, -6 refused
+    external fun slotImport(slot: Int, wav: ByteArray, name: String, kind: Int, loop: Boolean): Int
+    external fun slotKind(slot: Int): Int                    // SLOT_EMPTY, SLOT_SAMPLE, SLOT_WAVETABLE
+    external fun slotName(slot: Int): String
+    external fun slotSecondsX10(slot: Int): Int
+    external fun slotLoop(slot: Int): Boolean
+    external fun slotRoot(slot: Int): Int                    // a sample's root note (C4 = 60)
+    external fun slotSet(slot: Int, root: Int, loop: Boolean): Int
+    external fun slotClear(slot: Int)
+    external fun slotSave(slot: Int): ByteArray?             // the slot's image, to keep in a file (null: empty)
+    external fun slotLoad(slot: Int, image: ByteArray): Int
+    const val SLOT_EMPTY = 0
+    const val SLOT_SAMPLE = 1
+    const val SLOT_WAVETABLE = 2
+
+    // ---- recording what plays (any thread): a 24-bit stereo WAV at 44.1 kHz
+    external fun recStart(path: String): Boolean
+    external fun recStop(): Long                             // frames written, -1 not recording
+    external fun recording(): Boolean
+    external fun recFrames(): Long
+    external fun recDropped(): Int
+
     // An info array, by name.
     const val INFO_MIN = 0
     const val INFO_MAX = 1

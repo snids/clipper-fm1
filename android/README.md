@@ -7,7 +7,8 @@ at first). The sound is the firmware's own code, compiled from `../firmware` (se
 
 ## The screen
 
-**Top bar:** the pages, VOLUME, ALL OFF.
+**Top bar:** the pages, VOLUME, REC (records what plays; red with the time while recording; tap again to stop),
+ALL OFF.
 
 **Page 1, STRIPS:** the four strips and, below them, the keyboard. Each strip has its number (tap it: the strip the
 SOUND and PATCHES pages show), its channel (KEYS: the keyboard below, not MIDI; CH OFF; CH 1-16) with a light that flashes when MIDI arrives on it, octave − / +; ENGINE (23) and SOUND
@@ -48,6 +49,15 @@ name; tap a name to load it onto the chosen strip (it keeps its MIDI channel, oc
 strips 1-4 HYBRID, DIGITAL, JUNO, ACID on channels 1-4, the master's defaults; saved patches and setups stay. They
 are files in the app's own storage, so uninstalling the app removes them.
 
+**Page 6, SAMPLES:** the four user slots at the left, USR1-USR4, as on the FM-1. **LOAD SAMPLE…** takes a WAV file
+from the tablet (any rate, 8-32 bit or float, mono or stereo; up to 7.4 s, a longer one is shortened) for SAMPLE's
+SET and GRAIN's SRC; its root note comes from its name ("pad_C3.wav") or C3, and **ROOT − / +** and **LOOP** change
+it. **LOAD WAVETABLE…** takes a wavetable WAV (Serum's, or single cycles of 256 to 2048 points) for WAVE's TABL.
+**PLAY ON STRIP n** puts the chosen strip on that slot; **CLEAR** empties it. The slots are kept between runs and
+are not part of setups or INITIALIZE. **RECORDINGS** at the right: REC / STOP, and each recording (24-bit stereo
+WAV, named by date) with **PLAY**, **SHARE** (to another app: Drive, mail, a DAW), **SAVE TO…** (a copy into a folder
+of the tablet, Downloads ...), **RENAME**, **DELETE**. Leaving the app stops a recording and keeps it.
+
 The setup is saved when the app goes to the background and comes back at the next start.
 
 **Voices:** 8 per strip, all four strips at once (32). Your tablet measured 13 % load (15 % peak) with 16; the
@@ -70,27 +80,25 @@ The first build takes a few minutes: it compiles the firmware's C code for the t
 **If the build fails:** copy the red text from the **Build** panel (the first error is the one that matters) and
 paste it into the chat.
 
-## Testing checklist (phase 3, third round)
+## Testing checklist (phase 4, first round)
 
 The same list is in `NOTES.md` at the top of the repository. For anything that fails: what you did, what you
 expected, what happened.
 
-1. Fixes: SAMPLE and GRAIN chosen as an engine (no crash; SET / SRC menus name the sample sets); a filter MODEL
-   menu names the model it plays; double-tap resets a fader (centred ones to the middle: PAN, MACRO 1-2, FILTER,
-   the envelope and LFO amounts, matrix amounts, EQ LOW / MID / HIGH, DJ FILTER), everywhere; EQ bars fill from
-   the middle.
-2. SOUND: the keyboard under the panels plays the strip shown (STRIP 1-4), even with its channel OFF or on MIDI;
-   moving a value while holding a pad changes the sound; switching strips while holding lets the note go.
-3. STRIPS: the keyboard under the strips. A strip's channel menu has KEYS first; a strip on KEYS plays from the
-   pads (its light flashes), two strips on KEYS play together, a strip on a MIDI channel does not hear the pads and a
-   strip on KEYS does not hear MIDI. Chords (several pads at once); the pads fill the space (no header); the
-   strip's OCT moves them; KEYS VELOCITY on the MASTER panel changes how hard they play, and is kept after a restart.
-4. EFFECTS: two rows filling the page, tall faders with their values above; the menus (insert TYPE, delay TIME and
-   MODE, reverb TYPE) in place of a fader; labels readable (COMPRESSOR, PRE-DELAY); every control works as before.
-5. SOUND, MOD, matrix: the SRC menu is OFF LFO1 LFO2 LFO3 ENV1 ENV2 VEL KEY MW AT RAND SLIDE MAC1-4 (no SEQ); a
-   choice sets what it names (LFO3 really modulates; MAC1 follows the strip's first macro fader).
+1. SAMPLES page (the sixth tab): LOAD SAMPLE… on USR1 with a WAV from the tablet; the slot shows its name, length,
+   root and LOOP. PLAY ON STRIP 1 sets strip 1 to SAMPLE on that slot: the pads play it, pitched from its root
+   (a file named with its note, "pad_C3.wav", gets that root). ROOT − / + and LOOP change it as it plays. A sample
+   longer than 7.4 s is shortened (the message says so).
+2. GRAIN: choose it on a strip, SRC USR1: it plays the same sample.
+3. LOAD WAVETABLE… on USR2 with a wavetable WAV (Serum's, or single cycles of 256-2048 points); WAVE, TABL USR2
+   plays it, MORPH sweeps its frames. A plain WAV refused as a wavetable says why.
+4. CLEAR empties a slot (a strip playing it goes quiet, no crash). Close the app and start it again: the slots are
+   as they were.
+5. REC in the top bar: it turns red and counts the seconds; play; STOP. The recording appears under RECORDINGS with
+   its length; PLAY plays it (again: stops), SHARE sends it to another app (Drive, mail), SAVE TO… writes a copy to a
+   folder you choose (Downloads), RENAME, DELETE (asks first). Leaving the app while recording stops and keeps it.
 6. At home: a MIDI keyboard; a USB audio interface chosen under AUDIO OUTPUT, unplugged and plugged back while
-   playing.
+   playing (also while recording).
 
 ## What is where
 
@@ -110,6 +118,9 @@ expected, what happened.
 | `Params.kt` | what the screen reads: the sound catalogue, a strip's and the master's state, full names |
 | `Outputs.kt` | the audio outputs, and the one chosen |
 | `Patches.kt` | the saved patches and setups, as files |
+| `SamplesPage.kt` | page 6: the user slots and the recordings |
+| `Slots.kt` | the user slots USR1-4: importing a WAV, keeping the slots as files |
+| `Recordings.kt` | recording to WAV, and playing, sharing, saving, renaming, deleting recordings |
 | `Widgets.kt`, `Fader.kt` | buttons, menus and faders (from Tonitor) |
 
 The engines run at 44.1 kHz, the FM-1's rate; Oboe converts that to the tablet's own rate.

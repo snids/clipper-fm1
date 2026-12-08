@@ -443,6 +443,27 @@ int cl_slot_load(int k, const uint8_t *img, size_t len)
     return cl_slot_kind(k) != CL_SLOT_EMPTY ? 0 : -6;   /* (the firmware's own checks: a damaged file is not played) */
 }
 
+/* a sample's root note and loop, changed in its image (the header's zone), then read again */
+int cl_slot_set(int k, int root, int loop)
+{
+    smp_user_hdr_t *h;
+    uint8_t *img;
+    if (cl_slot_kind(k) != CL_SLOT_SAMPLE)
+        return -1;
+    img = malloc(SL_SIZE);
+    if (!img)
+        return -5;
+    pthread_mutex_lock(&ctl_lock);
+    memcpy(img, cl_slots[k], SL_SIZE);
+    pthread_mutex_unlock(&ctl_lock);
+    h = (smp_user_hdr_t *)img;
+    h->zone[0].root16 = (int16_t)(clamp(root, 0, 127) * 16);
+    h->zone[0].looped = loop ? (uint8_t)SMP_LOOP_HELD : 0u;
+    sl_install((uint32_t)k, img, SL_SIZE);
+    free(img);
+    return 0;
+}
+
 void cl_slot_clear(int k)
 {
     if (cl_ready && k >= 0 && k < SMP_USER_SLOTS)

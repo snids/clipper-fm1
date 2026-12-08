@@ -56,6 +56,7 @@ object Engine {
             ClipperBridge.start()
             if (!loaded) {
                 loaded = true
+                Slots.restore(dir)                // (first: the state's sounds may play them)
                 val f = File(dir, STATE_FILE)
                 if (f.exists()) {
                     val ok = ClipperBridge.loadState(f.readBytes())

@@ -6,6 +6,8 @@
 #include <oboe/Oboe.h>
 
 #include <atomic>
+#include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -20,11 +22,99 @@ extern "C" {
 
 namespace {
 
+// ---- recording: the audio callback copies what it plays into a ring; a writer thread saves it as a WAV (24 bit,
+// stereo, 44.1 kHz), so the callback never waits on the file. If the writer falls 3 s behind, frames are dropped
+// (counted).
+constexpr uint32_t kRingFrames = 1u << 17;
+float gRing[kRingFrames * 2];
+std::atomic<uint32_t> gRingW{0}, gRingR{0};
+std::atomic<bool> gRecording{false};
+std::atomic<bool> gRecStop{false};
+std::atomic<uint32_t> gRecDropped{0};
+std::atomic<uint64_t> gRecFrames{0};
+std::thread gRecThread;
+FILE *gRecFile = nullptr;
+std::mutex gRecLock;                  // starting and stopping
+
+void recordFrames(const float *x, uint32_t n) {
+    const uint32_t w = gRingW.load(std::memory_order_relaxed), r = gRingR.load(std::memory_order_acquire);
+    const uint32_t room = kRingFrames - (w - r), m = n < room ? n : room;
+    for (uint32_t i = 0; i < m; i++) {
+        const uint32_t k = (w + i) & (kRingFrames - 1);
+        gRing[2 * k] = x[2 * i];
+        gRing[2 * k + 1] = x[2 * i + 1];
+    }
+    gRingW.store(w + m, std::memory_order_release);
+    if (m < n) {
+        gRecDropped.fetch_add(n - m);
+    }
+}
+
+void wavHeader(FILE *f, uint32_t frames) {
+    const uint32_t data = frames * 6u;
+    uint8_t h[44];
+    auto put32 = [&](int o, uint32_t v) { h[o] = v; h[o + 1] = v >> 8; h[o + 2] = v >> 16; h[o + 3] = v >> 24; };
+    auto put16 = [&](int o, uint32_t v) { h[o] = v; h[o + 1] = v >> 8; };
+    memcpy(h, "RIFF", 4);
+    put32(4, 36u + data);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    put32(16, 16);
+    put16(20, 1);                     // PCM
+    put16(22, 2);
+    put32(24, CL_RATE);
+    put32(28, CL_RATE * 6u);
+    put16(32, 6);
+    put16(34, 24);
+    memcpy(h + 36, "data", 4);
+    put32(40, data);
+    fseek(f, 0, SEEK_SET);
+    fwrite(h, 1, sizeof h, f);
+}
+
+void recWriter() {
+    static uint8_t out[4096 * 6];
+    for (;;) {
+        const uint32_t r = gRingR.load(std::memory_order_relaxed), w = gRingW.load(std::memory_order_acquire);
+        if (w == r) {
+            if (gRecStop.load()) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
+        uint32_t n = w - r;
+        if (n > 4096) {
+            n = 4096;
+        }
+        for (uint32_t i = 0; i < n; i++) {
+            const uint32_t k = (r + i) & (kRingFrames - 1);
+            for (int c = 0; c < 2; c++) {
+                float v = gRing[2 * k + c];
+                v = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v;
+                const int32_t q = static_cast<int32_t>(v * 8388607.0f);
+                uint8_t *p = out + i * 6 + c * 3;
+                p[0] = static_cast<uint8_t>(q);
+                p[1] = static_cast<uint8_t>(q >> 8);
+                p[2] = static_cast<uint8_t>(q >> 16);
+            }
+        }
+        gRingR.store(r + n, std::memory_order_release);
+        if (fwrite(out, 6, n, gRecFile) != n) {
+            LOGW("recording: write failed (storage full?)");
+            break;
+        }
+        gRecFrames.fetch_add(n);
+    }
+}
+
 class Callback : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *, void *audioData, int32_t numFrames) override {
         // The stream runs at CL_RATE (44.1 kHz, the FM-1's rate); Oboe converts it to the output's own rate.
         cl_render(static_cast<float *>(audioData), static_cast<uint32_t>(numFrames));
+        if (gRecording.load(std::memory_order_acquire)) {
+            recordFrames(static_cast<const float *>(audioData), static_cast<uint32_t>(numFrames));
+        }
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -285,6 +375,89 @@ JNI(jint, voices)(JNIEnv *, jobject, jint s) { return cl_voices(s); }
 JNI(jint, load)(JNIEnv *, jobject) { return cl_load(); }
 JNI(jint, loadPeak)(JNIEnv *, jobject) { return cl_load_peak(); }
 JNI(jint, shed)(JNIEnv *, jobject) { return static_cast<jint>(cl_shed()); }
+
+// ---- recording ----
+
+// Starts recording what plays into a new WAV file at path. False: it could not be opened, or already recording.
+JNI(jboolean, recStart)(JNIEnv *env, jobject, jstring path) {
+    std::lock_guard<std::mutex> lock(gRecLock);
+    if (gRecFile) {
+        return false;
+    }
+    const char *p = env->GetStringUTFChars(path, nullptr);
+    gRecFile = fopen(p, "wb");
+    env->ReleaseStringUTFChars(path, p);
+    if (!gRecFile) {
+        return false;
+    }
+    wavHeader(gRecFile, 0);
+    gRingR.store(0);
+    gRingW.store(0);
+    gRecFrames.store(0);
+    gRecDropped.store(0);
+    gRecStop.store(false);
+    gRecThread = std::thread(recWriter);
+    gRecording.store(true, std::memory_order_release);
+    return true;
+}
+
+// Stops, completes the file; returns the frames written (-1: not recording).
+JNI(jlong, recStop)(JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(gRecLock);
+    if (!gRecFile) {
+        return -1;
+    }
+    gRecording.store(false, std::memory_order_release);
+    gRecStop.store(true);
+    gRecThread.join();
+    const uint64_t frames = gRecFrames.load();
+    wavHeader(gRecFile, static_cast<uint32_t>(frames));
+    fclose(gRecFile);
+    gRecFile = nullptr;
+    if (gRecDropped.load()) {
+        LOGW("recording: %u frames dropped", gRecDropped.load());
+    }
+    return static_cast<jlong>(frames);
+}
+
+JNI(jboolean, recording)(JNIEnv *, jobject) { return gRecording.load(); }
+JNI(jlong, recFrames)(JNIEnv *, jobject) { return static_cast<jlong>(gRecFrames.load()); }
+JNI(jint, recDropped)(JNIEnv *, jobject) { return static_cast<jint>(gRecDropped.load()); }
+
+// ---- user slots ----
+
+JNI(jint, slotImport)(JNIEnv *env, jobject, jint k, jbyteArray data, jstring name, jint kind, jboolean loop) {
+    if (!data) {
+        return -1;
+    }
+    jsize n;
+    auto buf = unbytes(env, data, &n);
+    const char *nm = env->GetStringUTFChars(name, nullptr);
+    const int r = cl_slot_import(k, buf.get(), static_cast<size_t>(n), nm, kind, loop ? 1 : 0);
+    env->ReleaseStringUTFChars(name, nm);
+    return r;
+}
+JNI(jint, slotKind)(JNIEnv *, jobject, jint k) { return cl_slot_kind(k); }
+JNI(jstring, slotName)(JNIEnv *env, jobject, jint k) { return str(env, cl_slot_name(k)); }
+JNI(jint, slotSecondsX10)(JNIEnv *, jobject, jint k) { return cl_slot_seconds_x10(k); }
+JNI(jboolean, slotLoop)(JNIEnv *, jobject, jint k) { return cl_slot_loop(k) != 0; }
+JNI(jint, slotRoot)(JNIEnv *, jobject, jint k) { return cl_slot_root(k); }
+JNI(jint, slotSet)(JNIEnv *, jobject, jint k, jint root, jboolean loop) { return cl_slot_set(k, root, loop ? 1 : 0); }
+JNI(void, slotClear)(JNIEnv *, jobject, jint k) { cl_slot_clear(k); }
+JNI(jbyteArray, slotSave)(JNIEnv *env, jobject, jint k) {
+    size_t n = cl_slot_size();
+    std::unique_ptr<uint8_t[]> buf(new uint8_t[n]);
+    size_t got = cl_slot_save(k, buf.get(), n);
+    return got ? bytes(env, buf.get(), got) : nullptr;
+}
+JNI(jint, slotLoad)(JNIEnv *env, jobject, jint k, jbyteArray data) {
+    if (!data) {
+        return -1;
+    }
+    jsize n;
+    auto buf = unbytes(env, data, &n);
+    return cl_slot_load(k, buf.get(), static_cast<size_t>(n));
+}
 
 // ---- state ----
 

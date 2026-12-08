@@ -118,6 +118,7 @@ int cl_slot_root(int k);                         /* a sample's root note (C4 = 6
 size_t cl_slot_size(void);                       /* a slot's image, to keep it in a file */
 size_t cl_slot_save(int k, uint8_t *buf, size_t cap);   /* 0: empty */
 int cl_slot_load(int k, const uint8_t *img, size_t len);   /* 0 done */
+int cl_slot_set(int k, int root, int loop);      /* a sample's root note and loop */
 void cl_slot_clear(int k);
 
 #ifdef __cplusplus
