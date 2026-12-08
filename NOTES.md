@@ -89,12 +89,24 @@ MIDI clock from MidiSeq sets the tempo (delay times, synced LFOs); a BPM setting
 LEGATO / UNISON / UNI2 / UNI4), glide, spread, vintage, tunings, the master effects (chorus, delay MONO / PING /
 TAPE, ROOM / PLATE / HALL / SHIMMER reverbs, EQ, COMP, DJ filter, DUST, limiter).
 
-**Dropped:** step sequencer, arpeggiator, chords / scales on the keys, song / arranger, drum machine, SLICE, USB
-audio, the web editor protocol, user sample and wavetable uploads, UNDO / COMPARE (the app has patches instead).
+**User samples and wavetables (kept, at the user's request):** the four user slots, as on the FM-1 (SAMPLE and
+GRAIN's USR1..4, WAVE's USR1..4). The app imports WAV files from the tablet (file picker), converts them to the
+firmware's slot format (the editor's / `tools/fm1_sample_upload.py`'s conversion, ported) and hands the core a RAM
+image (`SMP_USER_XIP` is already a hook: the host tests use it). Slots are saved with the setup. Phase 3 or 4.
+
+**USB audio (asked for; replaced):** the FM-1's USB audio makes it a sound card for a computer. An Android app cannot
+make the tablet a USB audio device. What the app offers instead: playing out through a USB audio interface plugged
+into the tablet (Oboe uses it as the output; an output picker on the MONITOR page), and recording the master output
+to a WAV file in app storage.
+
+**Dropped:** step sequencer, arpeggiator (pending the user's decision), chords / scales on the keys, song / arranger,
+drum machine, SLICE, the web editor protocol, UNDO / COMPARE (the app has patches instead).
 
 **UI (blueprint section 8).**
 
-1. **STRIPS:** per card: number, channel, octave − / +, engine and preset menus, ◀ ▶ preset step, MUTE; eight
+1. **STRIPS:** per card: number, channel, octave − / +, engine menu (23) and a sound menu listing only that
+   engine's presets (about 18 on average), ◀ ▶ preset step, MUTE; a SOUNDS browser across all 407 by the firmware's
+   own kinds (BASS KEYS ORGN PAD LEAD PLCK STAB FX, `ui.c` `BANK[]`) that sets engine and sound together; eight
    faders: the four macros (BRITE TIMBR MOTN SPACE), two FX faders with an FX button cycling filter / drive →
    chorus / delay → reverb / insert mix, level, pan; meter.
 2. **SOUND:** strip selector; ADSR and filter envelope; the engine's own eight values (its names); voice mode,
