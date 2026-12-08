@@ -105,14 +105,14 @@ typedef struct {
 } gr_part_t;
 /* (its state: the part's engine arena, engines.c eng_arena_of) */
 
-static uint32_t gr_nz(uint32_t src) { return SMP_IS_SET(src) ? SMP_SETS[SMP_SET_OF(src)].nz : usr_nz[SMP_USR_OF(src) % SMP_USER_SLOTS]; }
+static uint32_t gr_nz(uint32_t src) { return SMP_IS_SET(src) ? SMP_SETS[SMP_SET_OF(src)].nz : usr_nz[SMP_USR_OF(src) % SMP_NSLOTS]; }
 static const smp_zone_t *gr_zone(uint32_t src, uint32_t zl)
 {
-    return SMP_IS_SET(src) ? &SMP_ZONES[SMP_SETS[SMP_SET_OF(src)].z0 + zl] : &usr_zone[SMP_USR_OF(src) % SMP_USER_SLOTS][zl & 15u];
+    return SMP_IS_SET(src) ? &SMP_ZONES[SMP_SETS[SMP_SET_OF(src)].z0 + zl] : &usr_zone[SMP_USR_OF(src) % SMP_NSLOTS][zl & 15u];
 }
 static uint32_t gr_stamp(uint32_t src)
 {
-    return SMP_IS_SET(src) ? 0u : usr_nz[SMP_USR_OF(src) % SMP_USER_SLOTS] ? smp_user_gen : 0xFFFFFFFFu;
+    return SMP_IS_SET(src) ? 0u : usr_nz[SMP_USR_OF(src) % SMP_NSLOTS] ? smp_user_gen : 0xFFFFFFFFu;
 }
 static inline uint32_t gr_rnd(gr_part_t *P) { return noise32(&P->rng); }
 static inline uint32_t gr_scale(uint32_t n, uint32_t f16) { return (n >> 16) * f16 + (((n & 0xFFFFu) * f16) >> 16); }

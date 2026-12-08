@@ -41,13 +41,20 @@ static uint32_t pow2_q16(int32_t d16)
  * smp_zone_t layout (off relative to the slot's data at +512) + IMA ADPCM data. */
 #include "../hal/fm1_xip.h"   /* relative: hostsim includes this file too */
 #define SMP_USER_SLOTS 4
+#ifndef SMP_NSLOTS                                  /* the user slots SAMPLE, GRAIN and WAVE read (the Android port: 6,
+                                                     * USR5.. after the sets, so stored values keep their meaning;
+                                                     * SMP_XNAMES / WT_XNAMES: their names). The editor, drums and
+                                                     * SLICE keep SMP_USER_SLOTS */
+#define SMP_NSLOTS SMP_USER_SLOTS
+#define SMP_XNAMES
+#endif
 #define SMP_USER_BASE 0xA0000u                      /* USR1..USR3: 0xA0000..0xDBFFF */
 #define SMP_USER4_BASE 0xE7000u                     /* USR4 (2.4): the free flash after the FM6 bank, 0xE7000..0xFAFFF */
 #define SMP_USER_SIZE 0x14000u
 #define SMP_USER_OFF(k) ((k) < 3u ? SMP_USER_BASE + (k) * SMP_USER_SIZE : SMP_USER4_BASE)
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
-#define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
+#define SMP_NALL (SMP_NSETS + SMP_NSLOTS)
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -56,19 +63,27 @@ typedef struct {
     uint32_t data_len, crc, rsv2[2];
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
-static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
-static uint8_t usr_nz[SMP_USER_SLOTS];
+static smp_zone_t usr_zone[SMP_NSLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
+static uint8_t usr_nz[SMP_NSLOTS];
 /* SET (SAMPLE) / SRC (GRAIN) -> a built-in set or a user slot. The groovebox: the sets, then USR1..USR4. Clipper
  * (0.9: its own synthesized sets, tools/gen_clipper_sets.py): USR1..USR4 first (0..3: what 0.2 .. 0.9 stored, the
  * user's slots only), then the sets */
 #if CLIPPER_SYNTH
+#if SMP_NSLOTS > SMP_USER_SLOTS                     /* USR1..4, the sets, USR5.. */
+#define SMP_IS_SET(si) ((si) >= SMP_USER_SLOTS && (si) < SMP_USER_SLOTS + SMP_NSETS)
+#define SMP_USR_OF(si) ((si) < SMP_USER_SLOTS ? (si) : (si) - SMP_NSETS)
+#else
 #define SMP_IS_SET(si) ((si) >= SMP_USER_SLOTS)
-#define SMP_SET_OF(si) ((si) - SMP_USER_SLOTS)
 #define SMP_USR_OF(si) (si)
-static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3", "USR4", SMP_SET_NAMES_INIT};
+#endif
+#define SMP_SET_OF(si) ((si) - SMP_USER_SLOTS)
+static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3", "USR4", SMP_SET_NAMES_INIT SMP_XNAMES};
 #define SMP_SET_MIN SMP_USER_SLOTS                  /* (1.0: no user samples in Clipper: SET / SRC from the sets; a
                                                      * 0..3 stored by 0.2 .. 0.9 is brought into range as any value) */
 #else
+#if SMP_NSLOTS != SMP_USER_SLOTS
+#error "SMP_NSLOTS: Clipper only"
+#endif
 #define SMP_SET_MIN 0
 #define SMP_IS_SET(si) ((si) < SMP_NSETS)
 #define SMP_SET_OF(si) (si)

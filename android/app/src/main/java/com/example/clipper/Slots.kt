@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Slots.kt
-// The four user slots, USR1-USR4: a WAV file from the tablet becomes a sample (SAMPLE's SET, GRAIN's SRC) or a
+// The six user slots, USR1-USR6: a WAV file from the tablet becomes a sample (SAMPLE's SET, GRAIN's SRC) or a
 // wavetable (WAVE's TABL). The core converts it (clipper_slots.c); the slots are kept as files in the app's own
 // storage (slots/slotN.bin) and put back at the next start, as the FM-1 keeps them in flash. One set for the app:
 // loading a setup or INITIALIZE leaves them as they are.
@@ -13,7 +13,7 @@ import android.util.Log
 import java.io.File
 
 object Slots {
-    const val COUNT = 4
+    const val COUNT = 6
     private const val MAX_FILE = 64 * 1024 * 1024        // a WAV larger than this is not read
 
     // What a slot holds, as the page shows it.
@@ -84,7 +84,7 @@ object Slots {
                 val what = if (kind == ClipperBridge.SLOT_WAVETABLE) "wavetable" else "sample"
                 when (r) {
                     0 -> "USR${k + 1}: $name loaded as a $what"
-                    1 -> "USR${k + 1}: $name loaded as a sample, shortened to the first 7.4 s (a slot's room)"
+                    1 -> "USR${k + 1}: $name loaded as a sample, shortened to the first 7.3 s (a slot's room)"
                     -1 -> "$name: not a WAV file this can read (PCM 8-32 bit or float)"
                     -2 -> "$name: not a wavetable (single cycles of 256 to 2048 points, or one cycle)"
                     -3 -> "the user slots cannot be used on this tablet"

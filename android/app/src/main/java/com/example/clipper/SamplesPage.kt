@@ -42,10 +42,13 @@ class SamplesPage(context: Context, private val files: FilePicker, private val o
         val row = LinearLayout(context).apply { orientation = HORIZONTAL }
 
         val slots = context.panel("USER SLOTS")
-        slots.addView(context.text("A WAV file as a sample: SAMPLE plays it (SET = USR1-4), GRAIN too (SRC). Up to " +
-            "7.4 s; its root note from the file name (pad_C3.wav), else C4. As a wavetable: single cycles one after " +
-            "another (Serum's 2048 points a frame) or one cycle; WAVE plays it (TABL = USR1-4). The slots are kept " +
-            "with the app, not with a setup.", 13f, TEXT_DIM).apply { setPadding(0, 0, 0, context.dp(6)) })
+        slots.addView(context.text("A WAV file as a sample: SAMPLE plays it (SET = USR1-6), GRAIN too (SRC). Up to " +
+            "7.3 s; its root note from the file name (pad_C3.wav), else C4. As a wavetable: single cycles one after " +
+            "another (Serum's 2048 points a frame) or one cycle; WAVE plays it (TABL = USR1-6). The slots are kept " +
+            "with the app, not with a setup.", 13f, TEXT_DIM).apply {
+            maxLines = 6
+            setPadding(0, 0, 0, context.dp(6))
+        })
         val slotBox = LinearLayout(context).apply { orientation = VERTICAL }
         cards.forEach { slotBox.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = context.dp(6)
@@ -56,6 +59,7 @@ class SamplesPage(context: Context, private val files: FilePicker, private val o
         val recs = context.panel("RECORDINGS")
         recs.addView(context.text("What plays, as heard (all strips, the master effects): WAV, 24 bit, 44.1 kHz. " +
             "SHARE sends one to another app; SAVE TO puts a copy in a folder of the tablet.", 13f, TEXT_DIM).apply {
+            maxLines = 4
             setPadding(0, 0, 0, context.dp(6))
         })
         val recRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -260,7 +264,7 @@ class SamplesPage(context: Context, private val files: FilePicker, private val o
             if (engine < 0 || e0 < 0) return
             Engine.post {
                 ClipperBridge.setEngine(s, engine)
-                ClipperBridge.set(s, e0, if (wave) 16 + k else k)
+                ClipperBridge.set(s, e0, ClipperBridge.slotValue(k, i.kind))
             }
             say("strip ${s + 1} plays USR${k + 1} (${if (wave) "WAVE" else "SAMPLE"})")
         }

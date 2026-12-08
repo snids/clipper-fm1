@@ -444,6 +444,7 @@ JNI(jboolean, slotLoop)(JNIEnv *, jobject, jint k) { return cl_slot_loop(k) != 0
 JNI(jint, slotRoot)(JNIEnv *, jobject, jint k) { return cl_slot_root(k); }
 JNI(jint, slotSet)(JNIEnv *, jobject, jint k, jint root, jboolean loop) { return cl_slot_set(k, root, loop ? 1 : 0); }
 JNI(void, slotClear)(JNIEnv *, jobject, jint k) { cl_slot_clear(k); }
+JNI(jint, slotValue)(JNIEnv *, jobject, jint k, jint kind) { return cl_slot_value(k, kind); }
 JNI(jbyteArray, slotSave)(JNIEnv *env, jobject, jint k) {
     size_t n = cl_slot_size();
     std::unique_ptr<uint8_t[]> buf(new uint8_t[n]);

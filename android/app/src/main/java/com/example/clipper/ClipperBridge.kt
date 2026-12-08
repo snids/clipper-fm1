@@ -91,7 +91,7 @@ object ClipperBridge {
     external fun stripPatchSave(strip: Int): ByteArray?
     external fun stripPatchLoad(strip: Int, data: ByteArray): Boolean   // keeps the strip's channel, octave, mute
 
-    // ---- the user slots USR1-4 (0-3) (control): a WAV as a sample (SAMPLE SET / GRAIN SRC) or a wavetable (WAVE)
+    // ---- the user slots USR1-6 (0-5) (control): a WAV as a sample (SAMPLE SET / GRAIN SRC) or a wavetable (WAVE)
     // import: 0 done, 1 shortened to fit, -1 not a WAV it reads, -2 not a wavetable, -3 slots unusable, -4 too short,
     // -5 out of memory, -6 refused
     external fun slotImport(slot: Int, wav: ByteArray, name: String, kind: Int, loop: Boolean): Int
@@ -102,6 +102,7 @@ object ClipperBridge {
     external fun slotRoot(slot: Int): Int                    // a sample's root note (C4 = 60)
     external fun slotSet(slot: Int, root: Int, loop: Boolean): Int
     external fun slotClear(slot: Int)
+    external fun slotValue(slot: Int, kind: Int): Int          // the SET / SRC (SAMPLE) or TABL (WAVETABLE) value playing it
     external fun slotSave(slot: Int): ByteArray?             // the slot's image, to keep in a file (null: empty)
     external fun slotLoad(slot: Int, image: ByteArray): Int
     const val SLOT_EMPTY = 0

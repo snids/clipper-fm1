@@ -27,7 +27,7 @@
 #define VOICE_BUDGET 32          /* voices sounding at once, all strips: every strip its 8 (the tablet: 13 % load, 15 % peak with 16) */
 #endif
 #define WT_CACHES NPART          /* WAVE: each strip its own band-limited table */
-#define SMP_SEL_MIN 0            /* SAMPLE's SET and GRAIN's SRC offer the user slots USR1..4 too (clipper_slots.c) */
+#define SMP_SEL_MIN 0            /* SAMPLE's SET and GRAIN's SRC offer the user slots USR1..6 too (clipper_slots.c) */
 #define SMP_BYTE(i) (*(const uint8_t *)((uintptr_t)SMP_DATA + (uintptr_t)(i)))   /* (a slot: past SMP_DATA) */
 #define FELUCCA_UAC 0
 #define FELUCCA_ARRANGER 1        /* (the panel code expects it; the song never runs) */
@@ -82,8 +82,11 @@ static struct { volatile uint32_t notes, buttons; } fm1_in;
 static void fm1_irq_off(void) { if (!cl_on_audio) pthread_mutex_lock(&audio_lock); }
 static void fm1_irq_on(void) { if (!cl_on_audio) pthread_mutex_unlock(&audio_lock); }
 /* user sample / wavetable slots: RAM, filled by the app (clipper_slots.c) */
-static uint8_t cl_slots[4][0x14000u];
-#define SMP_USER_XIP(k) ((const uint8_t *)cl_slots[(k) & 3u])
+#define SMP_NSLOTS 6             /* USR1-6 (eng_sample.c: USR5-6 after the sets in SET / SRC, after USR4 in TABL) */
+#define SMP_XNAMES , "USR5", "USR6"
+#define WT_XNAMES , "USR5", "USR6"
+static uint8_t cl_slots[SMP_NSLOTS][0x14000u];
+#define SMP_USER_XIP(k) ((const uint8_t *)cl_slots[(uint32_t)(k) % SMP_NSLOTS])
 #include "core.h"
 #include "cpu1.h"
 /* one core: every voice renders here (voice.c falls back when core 1 is off) */

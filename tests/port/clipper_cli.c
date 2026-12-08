@@ -803,7 +803,43 @@ static void check_slots(void)
         free(w);
         check(ok, "a sample's root from a note in its name (pad_C3: 48, Bb2: 46, none: C4)");
     }
-    for (i = 0; i < 4u; i++)
+    /* USR5 and USR6: after the sets in SET / SRC (the sets keep their values), after USR4 in TABL */
+    {
+        int v5 = cl_slot_value(4, CL_SLOT_SAMPLE), v6 = cl_slot_value(5, CL_SLOT_WAVETABLE), m1, m2, m3;
+        char n4[16], n5[16], n6[16];
+        cl_param_info_t in;
+        for (i = 0; i < n; i++)
+            x[i] = sinf(2.0f * 3.14159265f * 440.0f * i / 44100.0f);
+        w = wav_mem(x, n, 44100, 1, &len);
+        r = cl_slot_import(4, w, len, "five_A4", CL_SLOT_SAMPLE, 1);
+        free(w);
+        for (i = 0; i < 4u * 2048u; i++)
+            x[i] = (float)(i % 2048u) / 1024.0f - 1.0f;
+        w = wav_mem(x, 4u * 2048u, 44100, 1, &len);
+        r |= cl_slot_import(5, w, len, "six", CL_SLOT_WAVETABLE, 0);
+        free(w);
+        cl_set_sound(0, 4, 0);
+        cl_param_info(0, e0, &in);
+        snprintf(n4, sizeof n4, "%s", cl_param_text(0, e0, 4));
+        snprintf(n5, sizeof n5, "%s", cl_param_text(0, e0, v5));
+        cl_set(0, e0, v5);
+        m1 = play_meter(0, 69);
+        cl_set_sound(0, 8, 0);
+        cl_set(0, e0, v5);
+        m2 = play_meter(0, 69);
+        cl_set_sound(1, 13, 0);
+        snprintf(n6, sizeof n6, "%s", cl_param_text(1, e0, v6));
+        cl_set(1, e0, v6);
+        for (i = 0; i < 20u; i++)
+            cl_tick();
+        m3 = play_meter(1, 60);
+        check(r == 0 && cl_slot_kind(4) == CL_SLOT_SAMPLE && cl_slot_kind(5) == CL_SLOT_WAVETABLE && in.max == v5 + 1 &&
+              !strcmp(n5, "USR5") && !strcmp(n6, "USR6") && v6 == 21 && strncmp(n4, "USR", 3) && cl_slot_value(6, 0) == -1 &&
+              m1 > 300 && m2 > 100 && m3 > 300 && slot_st.over == 0 && slot_st.bad == 0,
+              "USR5 on SAMPLE (SET %d %s, meter %d) and GRAIN (meter %d), USR6 on WAVE (TABL %d %s, meter %d); SET 4 is still %s",
+              v5, n5, m1, m2, v6, n6, m3, n4);
+    }
+    for (i = 0; i < CL_SLOTS; i++)
         cl_slot_clear((int)i);
     free(x);
     free(img);

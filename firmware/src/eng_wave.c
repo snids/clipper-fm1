@@ -35,10 +35,13 @@ static int16_t wt_tab_eff[NPART];                /* (0.9) the table each part pl
                                                   * under a sound, the part ducks first (fx.c part_duck), then this */
 static int16_t wt_building[WT_CACHES] = {[0 ... WT_CACHES - 1u] = -1};   /* the table being built, frame by frame */
 static uint8_t wt_next[WT_CACHES];               /* its next frame */
-#define WT_NALL (WT_NFACTORY + SMP_USER_SLOTS)   /* + USR1..USR4 */
+#define WT_NALL (WT_NFACTORY + SMP_NSLOTS)       /* + USR1..USR4 (the port: .. USR6) */
+#ifndef WT_XNAMES
+#define WT_XNAMES
+#endif
 static const char *const WT_ALL_NAMES[WT_NALL] = {
     "BASIC", "PWM", "HARMON", "ODD", "VOCAL", "RESO", "SYNC", "FM", "FM 2:3", "FOLD", "PD", "DIGITL", "BELL",
-    "ORGAN", "CHIP", "COMB", "USR1", "USR2", "USR3", "USR4"};
+    "ORGAN", "CHIP", "COMB", "USR1", "USR2", "USR3", "USR4" WT_XNAMES};
 _Static_assert(WT_NFACTORY == 16, "WT_ALL_NAMES follows gen_wavetables.py");
 
 /* a user slot holding a wavetable (eng_sample.c's slots, sent as a sample is: SMP_BEGIN, SMP_WRITE of the data at
@@ -55,10 +58,10 @@ typedef struct {
 typedef struct {
     int16_t spec[WT_NF][WT_NH][2];
 } wt_user_t;
-static uint8_t wt_user_ok[SMP_USER_SLOTS];       /* the slot holds a wavetable (wt_user_scan: boot, upload) */
+static uint8_t wt_user_ok[SMP_NSLOTS];       /* the slot holds a wavetable (wt_user_scan: boot, upload) */
 static const wt_user_t *wt_user(uint32_t k)
 {
-    k %= SMP_USER_SLOTS;
+    k %= SMP_NSLOTS;
     return wt_user_ok[k] ? (const wt_user_t *)(SMP_USER_XIP(k) + SMP_USER_DATA) : 0;
 }
 static int wt_user_hdr_ok(const wt_user_hdr_t *h)

@@ -6,7 +6,7 @@ Move fixed items to **Done**.
 ## Status
 
 Phase 3 (the real interface): done, all rounds passed on the tablet. Phase 4, first round in place (not compiled
-yet): user samples and wavetables in USR1-4 (the SAMPLES page), WAV recording of what plays (REC in the top bar).
+yet): user samples and wavetables in USR1-6 (the SAMPLES page), WAV recording of what plays (REC in the top bar).
 Still to do in Phase 4: the at-home tests (a MIDI keyboard; a USB audio interface), refinements from playing.
 
 ## Bugs
@@ -49,7 +49,7 @@ what happened.
 1. SAMPLES page (the sixth tab): LOAD SAMPLE… on USR1 with a WAV from the tablet; the slot shows its name, length,
    root and LOOP. PLAY ON STRIP 1 sets strip 1 to SAMPLE on that slot: the pads play it, pitched from its root
    (a file named with its note, "pad_C3.wav", gets that root). ROOT − / + and LOOP change it as it plays. A sample
-   longer than 7.4 s is shortened (the message says so).
+   longer than 7.3 s is shortened (the message says so).
 2. GRAIN: choose it on a strip, SRC USR1: it plays the same sample.
 3. LOAD WAVETABLE… on USR2 with a wavetable WAV (Serum's, or single cycles of 256-2048 points); WAVE, TABL USR2
    plays it, MORPH sweeps its frames. A plain WAV refused as a wavetable says why.
@@ -62,6 +62,8 @@ what happened.
    playing (also while recording).
 7. PATCHES, INITIALIZE: each strip gets a random engine and sound (four different engines; the message names
    them); channels 1-4 and the master as at the start. Again: a new draw.
+8. SAMPLES: six slots, USR1-6; the help text at the top shows whole. A sample in USR5 plays on SAMPLE (SET USR5,
+   at the end of the SET menu, after the factory sets) and GRAIN; a wavetable in USR6 on WAVE (TABL USR6).
 
 ## Done
 
@@ -110,3 +112,6 @@ what happened.
   page (`Slots.kt`, `Recordings.kt`, `SamplesPage.kt`), WAV recording (24-bit stereo, a lock-free ring from the
   audio callback to a writer thread; REC on the top bar). Found on the way: `cl_defaults` during an engine fade
   rendered the new engine with the old one's values (ASan): it now ends the fade; the threads test runs under ASan.
+- Phase 4: six user slots (`SMP_NSLOTS` hook: USR5-6 after the sets, so stored SET values keep their meaning;
+  `cl_slot_value`; checked); the SAMPLES page's help text no longer cut off; INITIALIZE draws a random engine and
+  sound per strip.

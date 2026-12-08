@@ -49,9 +49,9 @@ name; tap a name to load it onto the chosen strip (it keeps its MIDI channel, oc
 channels 1-4, the master's defaults, and each strip a random engine and sound (four different engines); saved patches and setups stay. They
 are files in the app's own storage, so uninstalling the app removes them.
 
-**Page 6, SAMPLES:** the four user slots at the left, USR1-USR4, as on the FM-1. **LOAD SAMPLE…** takes a WAV file
-from the tablet (any rate, 8-32 bit or float, mono or stereo; up to 7.4 s, a longer one is shortened) for SAMPLE's
-SET and GRAIN's SRC; its root note comes from its name ("pad_C3.wav") or C3, and **ROOT − / +** and **LOOP** change
+**Page 6, SAMPLES:** the six user slots at the left, USR1-USR6 (the FM-1 has four; USR5-6 are the app's, listed after the factory sets in SET and SRC). **LOAD SAMPLE…** takes a WAV file
+from the tablet (any rate, 8-32 bit or float, mono or stereo; up to 7.3 s, a longer one is shortened) for SAMPLE's
+SET and GRAIN's SRC; its root note comes from its name ("pad_C3.wav") or C4, and **ROOT − / +** and **LOOP** change
 it. **LOAD WAVETABLE…** takes a wavetable WAV (Serum's, or single cycles of 256 to 2048 points) for WAVE's TABL.
 **PLAY ON STRIP n** puts the chosen strip on that slot; **CLEAR** empties it. The slots are kept between runs and
 are not part of setups or INITIALIZE. **RECORDINGS** at the right: REC / STOP, and each recording (24-bit stereo
@@ -88,7 +88,7 @@ expected, what happened.
 1. SAMPLES page (the sixth tab): LOAD SAMPLE… on USR1 with a WAV from the tablet; the slot shows its name, length,
    root and LOOP. PLAY ON STRIP 1 sets strip 1 to SAMPLE on that slot: the pads play it, pitched from its root
    (a file named with its note, "pad_C3.wav", gets that root). ROOT − / + and LOOP change it as it plays. A sample
-   longer than 7.4 s is shortened (the message says so).
+   longer than 7.3 s is shortened (the message says so).
 2. GRAIN: choose it on a strip, SRC USR1: it plays the same sample.
 3. LOAD WAVETABLE… on USR2 with a wavetable WAV (Serum's, or single cycles of 256-2048 points); WAVE, TABL USR2
    plays it, MORPH sweeps its frames. A plain WAV refused as a wavetable says why.
@@ -101,6 +101,8 @@ expected, what happened.
    playing (also while recording).
 7. PATCHES, INITIALIZE: each strip gets a random engine and sound (four different engines; the message names
    them); channels 1-4 and the master as at the start. Again: a new draw.
+8. SAMPLES: six slots, USR1-6; the help text at the top shows whole. A sample in USR5 plays on SAMPLE (SET USR5,
+   at the end of the SET menu, after the factory sets) and GRAIN; a wavetable in USR6 on WAVE (TABL USR6).
 
 ## What is where
 
@@ -121,7 +123,7 @@ expected, what happened.
 | `Outputs.kt` | the audio outputs, and the one chosen |
 | `Patches.kt` | the saved patches and setups, as files |
 | `SamplesPage.kt` | page 6: the user slots and the recordings |
-| `Slots.kt` | the user slots USR1-4: importing a WAV, keeping the slots as files |
+| `Slots.kt` | the user slots USR1-6: importing a WAV, keeping the slots as files |
 | `Recordings.kt` | recording to WAV, and playing, sharing, saving, renaming, deleting recordings |
 | `Widgets.kt`, `Fader.kt` | buttons, menus and faders (from Tonitor) |
 

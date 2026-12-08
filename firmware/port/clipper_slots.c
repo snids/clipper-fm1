@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Clipper for Android: the four user slots (USR1..USR4), filled from WAV files on the tablet. Included at the end of
+/* Clipper for Android: the six user slots (USR1..USR6), filled from WAV files on the tablet. Included at the end of
  * clipper_core.c (one compilation unit with the firmware).
  *
  * A slot holds what the FM-1's editor sends one (eng_sample.c, eng_wave.c, tools/sampleio.py, web/editor.html):
  *   a sample: an "FSMP" header and IMA ADPCM at 22050 Hz, one zone across the keyboard (SAMPLE SET / GRAIN SRC
- *     USR1..4), up to ~7.4 s; one-shot, or looped while the key is held;
- *   a wavetable: an "FWTB" header and 16 frames of harmonics 1..128 (WAVE TABL USR1..4), from a WAV of single
+ *     USR1..6), up to ~7.3 s; one-shot, or looped while the key is held;
+ *   a wavetable: an "FWTB" header and 16 frames of harmonics 1..128 (WAVE TABL USR1..6), from a WAV of single
  *     cycles (Serum's 2048 points a frame, or one cycle).
  * The conversions follow tools/sampleio.py (resample, to_int16, ima_encode, user_slot, note_from_name) and the
  * editor's WT.fromWave. The slots are the app's (one set, like the FM-1's flash): it keeps their images in files. */
@@ -13,7 +13,7 @@
 #define SL_SIZE SMP_USER_SIZE                      /* 80 KiB a slot */
 #define SL_RATE 22050u
 #define SL_MAX_DATA (SL_SIZE - SMP_USER_DATA)
-#define SL_MAX_SAMPLES (2u * SL_MAX_DATA)          /* ~7.4 s at 22050 Hz */
+#define SL_MAX_SAMPLES (2u * SL_MAX_DATA)          /* ~7.3 s at 22050 Hz */
 
 static int cl_slots_ok;                            /* the zones' 32-bit offsets from SMP_DATA reach the slots */
 
@@ -232,7 +232,7 @@ static int sl_sample(uint32_t k, const sl_wav_t *w, const char *name, int root, 
         free(x);
         return -4;
     }
-    if (n > SL_MAX_SAMPLES) {                      /* too long: the first ~7.4 s, a 10 ms fade at the end */
+    if (n > SL_MAX_SAMPLES) {                      /* too long: the first ~7.3 s, a 10 ms fade at the end */
         uint32_t fade = SL_RATE / 100u;
         n = SL_MAX_SAMPLES;
         for (i = 0; i < fade; i++)
@@ -371,7 +371,7 @@ int cl_slot_import(int k, const uint8_t *wav, size_t len, const char *name, int 
 {
     sl_wav_t w;
     int r, root;
-    if (!cl_ready || k < 0 || k >= SMP_USER_SLOTS || !wav || len > 0x7FFFFFFFu)
+    if (!cl_ready || k < 0 || k >= SMP_NSLOTS || !wav || len > 0x7FFFFFFFu)
         return -1;
     if (!cl_slots_ok)
         return -3;
@@ -390,7 +390,7 @@ int cl_slot_import(int k, const uint8_t *wav, size_t len, const char *name, int 
 
 int cl_slot_kind(int k)
 {
-    if (!cl_ready || k < 0 || k >= SMP_USER_SLOTS)
+    if (!cl_ready || k < 0 || k >= SMP_NSLOTS)
         return CL_SLOT_EMPTY;
     return wt_user_ok[k] ? CL_SLOT_WAVETABLE : usr_nz[k] ? CL_SLOT_SAMPLE : CL_SLOT_EMPTY;
 }
@@ -432,7 +432,7 @@ size_t cl_slot_save(int k, uint8_t *buf, size_t cap)
 int cl_slot_load(int k, const uint8_t *img, size_t len)
 {
     uint32_t m;
-    if (!cl_ready || k < 0 || k >= SMP_USER_SLOTS || !img || len < 32u || len > SL_SIZE)
+    if (!cl_ready || k < 0 || k >= SMP_NSLOTS || !img || len < 32u || len > SL_SIZE)
         return -1;
     if (!cl_slots_ok)
         return -3;
@@ -466,6 +466,16 @@ int cl_slot_set(int k, int root, int loop)
 
 void cl_slot_clear(int k)
 {
-    if (cl_ready && k >= 0 && k < SMP_USER_SLOTS)
+    if (cl_ready && k >= 0 && k < SMP_NSLOTS)
         sl_install((uint32_t)k, 0, 0);
 }
+
+int cl_slot_value(int k, int kind)
+{
+    if (k < 0 || k >= SMP_NSLOTS)
+        return -1;
+    if (kind == CL_SLOT_WAVETABLE)
+        return (int)WT_NFACTORY + k;
+    return k < SMP_USER_SLOTS ? k : (int)SMP_NSETS + k;
+}
+_Static_assert(CL_SLOTS == SMP_NSLOTS, "clipper_core.h's CL_SLOTS");

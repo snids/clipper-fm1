@@ -50,11 +50,12 @@ The firmware is changed only through `#ifndef` hooks whose default is the FM-1's
 | `WT_CACHES` | 1 | 4: WAVE's band-limited tables, one per strip (`eng_wave.c`) |
 | `RING_PUBLISH` / `RING_ACQUIRE` | compiler barrier / nothing | real fences (the MIDI queue, patch and fade hand-offs, WAVE's tables) |
 | `SMP_SEL_MIN` | `SMP_SET_MIN` | 0: SAMPLE's SET and GRAIN's SRC offer the user slots USR1-4 (values 0-3) |
+| `SMP_NSLOTS` (`SMP_XNAMES`, `WT_XNAMES`) | `SMP_USER_SLOTS` (4) | 6: USR5-6 after the factory sets in SET / SRC (stored values keep their meaning), after USR4 in TABL (`cl_slot_value` gives the value) |
 | `SMP_BYTE(i)` | `SMP_DATA[i]` | a read by address, so a slot's zones (offsets from `SMP_DATA`) work wherever the slots lie |
 
-**User slots** (`clipper_slots.c`, included by `clipper_core.c`): four slots of 0x14000 bytes, as the FM-1's flash.
+**User slots** (`clipper_slots.c`, included by `clipper_core.c`): six slots of 0x14000 bytes, as the FM-1's flash (it has four).
 `cl_slot_import` reads a WAV (PCM 8-32 bit or float, any rate; stereo mixed) into a sample (IMA ADPCM at 22.05 kHz,
-the FM-1's format, up to 7.4 s) or a wavetable (16 frames of 128 harmonics; Serum's `<!>` frame size or a guess);
+the FM-1's format, up to 7.3 s) or a wavetable (16 frames of 128 harmonics; Serum's `<!>` frame size or a guess);
 `cl_slot_save` / `cl_slot_load` give the slot's bytes for the app to keep. Changing a slot silences the strips
 playing user material.
 

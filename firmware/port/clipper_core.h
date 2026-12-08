@@ -101,11 +101,12 @@ size_t cl_strip_patch_size(void);
 size_t cl_strip_patch_save(int strip, uint8_t *buf, size_t cap);
 int cl_strip_patch_load(int strip, const uint8_t *buf, size_t len);   /* keeps the strip's channel, octave, mute */
 
-/* ---- the user slots USR1..4 (0..3): SAMPLE's SET and GRAIN's SRC, WAVE's TABL. Control calls. */
+/* ---- the user slots USR1..6 (0..5): SAMPLE's SET and GRAIN's SRC, WAVE's TABL. Control calls. */
+#define CL_SLOTS 6
 #define CL_SLOT_EMPTY 0
 #define CL_SLOT_SAMPLE 1
 #define CL_SLOT_WAVETABLE 2
-/* a WAV file (PCM 8-32 bit or float, any channels) into slot k: kind CL_SLOT_SAMPLE (22050 Hz ADPCM, up to ~7.4 s,
+/* a WAV file (PCM 8-32 bit or float, any channels) into slot k: kind CL_SLOT_SAMPLE (22050 Hz ADPCM, up to ~7.3 s,
  * its root from a note in the name, "pad_C3.wav", else C4; loop: held notes loop) or CL_SLOT_WAVETABLE (single
  * cycles, Serum's 2048 points a frame, or one cycle). 0 done, 1 done but shortened to fit; -1 not a WAV it reads,
  * -2 not a wavetable, -3 slots unusable here, -4 too short, -5 out of memory, -6 refused by the firmware */
@@ -120,6 +121,8 @@ size_t cl_slot_save(int k, uint8_t *buf, size_t cap);   /* 0: empty */
 int cl_slot_load(int k, const uint8_t *img, size_t len);   /* 0 done */
 int cl_slot_set(int k, int root, int loop);      /* a sample's root note and loop */
 void cl_slot_clear(int k);
+int cl_slot_value(int k, int kind);              /* the value of SAMPLE's SET / GRAIN's SRC (CL_SLOT_SAMPLE) or WAVE's
+                                                  * TABL (CL_SLOT_WAVETABLE) that plays slot k; -1: none */
 
 #ifdef __cplusplus
 }
