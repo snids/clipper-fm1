@@ -40,6 +40,11 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val arp = ChoiceButton(context, 13f)
     private val hold = ToggleButton(context, "HOLD", colour)
     private val fxButton = context.button("FX  FILTER · DRIVE", 12f) { nextFx() }
+    // RST: the sound's own values again (a sound change keeps the macros, drive, sends and insert mix); not the level
+    private val resetButton = context.button("RST", 12f) {
+        Engine.post { ClipperBridge.stripReset(strip) }
+        showReadout("RESET · the sound's own values, level kept")
+    }
     private val readout = context.text("", 13f, Color.WHITE).apply { gravity = Gravity.CENTER }
     private val send = stripSend { strip }
     private val faders = List(8) { ParamControl(context, true, colour, { t -> showReadout(t) }, send) }
@@ -98,7 +103,13 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         arpRow.addView(hold)
         addView(arpRow, full().apply { topMargin = context.dp(6) })
 
-        addView(fxButton, full().apply { topMargin = context.dp(6) })
+        addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            addView(fxButton, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(resetButton, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = context.dp(6)
+            })
+        }, full().apply { topMargin = context.dp(6) })
         addView(readout, full().apply { topMargin = context.dp(2) })
         val row = LinearLayout(context).apply { orientation = HORIZONTAL }
         faders.forEach { row.addView(it, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)) }

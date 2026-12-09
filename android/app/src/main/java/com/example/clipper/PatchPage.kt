@@ -208,6 +208,7 @@ class PatchPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
                     val e = engines[s % engines.size]
                     val p = (0 until maxOf(1, ClipperBridge.presets(e))).random()
                     ClipperBridge.setSound(s, e, p)
+                    ClipperBridge.stripReset(s)      // (its own macros and sends, not those of the start)
                     "${ClipperBridge.engineName(e)} ${ClipperBridge.presetName(e, p)}"
                 }
             }) { names -> say("initialized: $names") }

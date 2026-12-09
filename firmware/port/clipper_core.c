@@ -572,23 +572,54 @@ const char *cl_bank_kind(int i) { return i >= 0 && i < (int)NBANK ? BANK_KIND[BA
 int cl_engine(int s) { return strip_ok(s) ? trk[s].eng_req % NENGINES : 0; }
 int cl_preset(int s) { return strip_ok(s) ? trk[s].preset : 0; }
 
+/* what the strip card sets stays when the sound changes (the user's choice; the FM-1 loads the sound's own): the
+ * macros, the drive, the sends, the insert's mix. Level, pan, the filter, mute and an arpeggiator the player started
+ * stay anyway (ui.c param_kept, apply_preset_to). cl_strip_reset: the sound's own again */
+static const uint8_t CL_KEEP[] = {P_MAC1, P_MAC2, P_MAC3, P_MAC4, P_DIST, P_CHOR, P_DLY, P_REV, P_IMIX};
+
 void cl_set_sound(int s, int e, int p)
 {
     track_t *t;
+    int16_t kept[sizeof CL_KEEP];
+    uint32_t k;
     if (!cl_ready || !strip_ok(s) || e < 0 || e >= NENGINES)
         return;
     t = &trk[s];
     pthread_mutex_lock(&ctl_lock);
     fm1_irq_off();                                 /* (the render never sees half a sound: microseconds) */
+    for (k = 0; k < sizeof CL_KEEP; k++)
+        kept[k] = t->p[CL_KEEP[k]];
     if ((uint32_t)e != t->eng_req)
         set_engine_of(t, (uint32_t)e);            /* (its defaults and first sound) */
     if (p >= 0 && p < ENGINES[e]->npresets)
         apply_preset_to(t, (uint32_t)p);
+    for (k = 0; k < sizeof CL_KEEP; k++)
+        t->p[CL_KEEP[k]] = kept[k];
     fm1_irq_on();
     bump(s);
     pthread_mutex_unlock(&ctl_lock);
 }
 void cl_set_engine(int s, int e) { cl_set_sound(s, e, 0); }
+
+/* RST: the strip's sound as loading it sets it (its macros, sends, arpeggiator, values), pan and the filter in the
+ * middle; its level and mute as they are */
+void cl_strip_reset(int s)
+{
+    track_t *t;
+    if (!cl_ready || !strip_ok(s))
+        return;
+    t = &trk[s];
+    pthread_mutex_lock(&ctl_lock);
+    fm1_irq_off();
+    t->p[P_AMODE] = 0;                             /* (no arpeggiator of the player's: the sound's own) */
+    t->p[P_AHOLD] = 0;
+    t->p[P_PAN] = TP[P_PAN].def;
+    t->p[P_TFLT] = TP[P_TFLT].def;
+    apply_preset_to(t, t->preset);
+    fm1_irq_on();
+    bump(s);
+    pthread_mutex_unlock(&ctl_lock);
+}
 
 /* the engine's eight values back to the sound's own (what loading it set), the rest of the strip as it is */
 void cl_engine_reset(int s)

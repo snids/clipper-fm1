@@ -72,6 +72,9 @@ what happened.
 10. STRIPS: the BRITE and TIMBR faders are shaded by how much they change the strip's sound: the strip's colour
    (clearly), darker (a little), very dark (not audibly). Changing the sound changes the shade (e.g. most DIGITAL
    sounds: both bright; some FMX sounds: BRITE very dark).
+11. STRIPS: changing the engine, the sound (◀ ▶) or a sound from SOUNDS BY KIND keeps the eight faders where they
+   are (macros, drive, sends, insert mix, level, pan, filter). **RST** (right of the FX switcher) puts the sound's own
+   values back (faders, arpeggiator, the engine's values), pan and filter to the middle; the level stays.
 
 ## Done
 
@@ -133,3 +136,7 @@ what happened.
   3 dB, 2 above); `cl_macro_impact`; `tests/run_tests.sh` checks the header is current. Measured: BRITE 42 sounds
   none, 20 a little; TIMBR 41 none, 70 a little (of 407). The shade follows the factory sound, not later edits of
   its values. Ideas: FMX's BRITE (16 sounds: nothing), HYBRID and FM6's TIMBR.
+- A sound change keeps the strip card's faders (the user's choice; the FM-1 loads the sound's macros, drive and
+  sends): `cl_set_sound` keeps MAC1-4, DIST, the sends and INS_MIX (level, pan, filter, mute and a player's arp the
+  firmware keeps already); RST on the strip card, `cl_strip_reset`: the sound's own again, pan and filter centred,
+  level kept. INITIALIZE resets each random sound. Checked in `clipper_cli check`.

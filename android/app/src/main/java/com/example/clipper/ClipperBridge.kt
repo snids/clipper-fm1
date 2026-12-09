@@ -47,8 +47,9 @@ object ClipperBridge {
     external fun preset(strip: Int): Int
     external fun setEngine(strip: Int, engine: Int)          // control: the engine's first sound
     external fun setPreset(strip: Int, preset: Int)          // control: a sound of the strip's engine
-    external fun setSound(strip: Int, engine: Int, preset: Int)   // control
+    external fun setSound(strip: Int, engine: Int, preset: Int)   // control: macros, drive, sends, insert mix stay
     external fun engineReset(strip: Int)                    // control: E0-E7 back to the sound's own values
+    external fun stripReset(strip: Int)                     // control: RST, the sound's own values again (not the level)
 
     // ---- a strip's MIDI
     external fun channel(strip: Int): Int                    // 1-16, 0 off

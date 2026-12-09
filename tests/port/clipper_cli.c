@@ -332,6 +332,7 @@ static void check_octave(void)
             e = k;
     solo_strip(1);
     cl_set_sound(1, e < 0 ? 0 : e, 0);
+    cl_strip_reset(1);                            /* (the sound as it loads, not what earlier tests left) */
     a = pitch_of(1, 0);
     b = pitch_of(1, 1);
     c = pitch_of(1, -1);
@@ -928,6 +929,41 @@ static void check_timbre(void)
     cl_set_sound(0, 12, 0);
 }
 
+/* a sound change keeps the strip card's macros, drive, sends and insert mix; RST (cl_strip_reset): the sound's own,
+ * the level kept, pan and filter centred */
+static void check_keep(void)
+{
+    static const char *const K[] = {"MAC1", "MAC2", "MAC3", "MAC4", "DIST", "CHORUS", "DELAY", "REVERB", "INS_MIX"};
+    int32_t own[9], v[9];
+    int k, kept = 1, back = 1, lv = P("LEVEL"), pan = P("PAN"), flt = P("FILTER");
+    quiet();
+    cl_set_sound(0, 1, 2);
+    cl_strip_reset(0);
+    for (k = 0; k < 9; k++)
+        own[k] = cl_get(0, P(K[k]));
+    for (k = 0; k < 9; k++) {
+        v[k] = 37 + k;
+        cl_set(0, P(K[k]), v[k]);
+    }
+    cl_set(0, lv, 77);
+    cl_set(0, pan, -20);
+    cl_set(0, flt, 15);
+    cl_set_sound(0, 13, 1);
+    cl_set_preset(0, 2);
+    cl_set_sound(0, 1, 2);
+    for (k = 0; k < 9; k++)
+        kept &= cl_get(0, P(K[k])) == v[k];
+    kept &= cl_get(0, lv) == 77 && cl_get(0, pan) == -20 && cl_get(0, flt) == 15;
+    cl_strip_reset(0);
+    for (k = 0; k < 9; k++)
+        back &= cl_get(0, P(K[k])) == own[k];
+    back &= cl_get(0, lv) == 77 && cl_get(0, pan) == 0 && cl_get(0, flt) == 0;
+    check(kept && back, "a sound change keeps the macros, drive, sends, insert mix (and level, pan, filter); RST: the "
+          "sound's own, pan and filter centred, the level kept");
+    cl_set(0, lv, 104);
+    quiet();
+}
+
 static void check_load(const char *dir)
 {
     static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
@@ -982,6 +1018,7 @@ static int cmd_check(const char *dir)
     check_reset();
     check_slots();
     check_timbre();
+    check_keep();
     check_load(dir);
     check_sounds(dir);
     printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
@@ -1361,6 +1398,7 @@ static int cmd_impact(int verbose)
             int lv[2], m;
             quiet();
             cl_set_sound(0, e, p);
+            cl_strip_reset(0);                     /* (the sound as it loads: its own sends and macros) */
             render(0.05, 0);
             if (im_run(-1, 0, b0))
                 return 1;

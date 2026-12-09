@@ -312,6 +312,7 @@ JNI(void, setEngine)(JNIEnv *, jobject, jint s, jint e) { cl_set_engine(s, e); }
 JNI(void, setPreset)(JNIEnv *, jobject, jint s, jint p) { cl_set_preset(s, p); }
 JNI(void, setSound)(JNIEnv *, jobject, jint s, jint e, jint p) { cl_set_sound(s, e, p); }
 JNI(void, engineReset)(JNIEnv *, jobject, jint s) { cl_engine_reset(s); }
+JNI(void, stripReset)(JNIEnv *, jobject, jint s) { cl_strip_reset(s); }
 
 // ---- a strip's MIDI ----
 
