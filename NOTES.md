@@ -143,3 +143,5 @@ what happened.
   sends): `cl_set_sound` keeps MAC1-4, DIST, the sends and INS_MIX (level, pan, filter, mute and a player's arp the
   firmware keeps already); RST on the strip card, `cl_strip_reset`: those faders as the sound loads them (worked
   out without loading it: the sound, SOUND's edits and the arp stay), pan and filter centred, level kept. INITIALIZE resets each random sound. Checked in `clipper_cli check`.
+- Passed on the tablet: RST (faders only), the strip's SOUND button naming a user slot ("USR1 · SAW ENSEMBLE":
+  SET / SRC / TABL is one value of the factory sound the strip plays).
