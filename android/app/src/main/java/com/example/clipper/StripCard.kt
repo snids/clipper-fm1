@@ -22,6 +22,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private var model: StripModel? = null
 
     // The effect pairs the two FX faders show, in turn.
+    private val USER_SOURCE = setOf("SAMPLE", "GRAIN", "WAVE")
     private val fxPairs = listOf("FILTER" to "DIST", "CHORUS" to "DELAY", "REVERB" to "INS_MIX")
     private val fxNames = listOf("FILTER · DRIVE", "CHORUS · DELAY", "REVERB · INSERT")
     private var fx = 0
@@ -203,6 +204,11 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         octave.text = signed(m.octave)
         engine.show(m.engine)
         sound.choices = c.presetNames.getOrElse(m.engine) { emptyList() }
+        // SAMPLE, GRAIN, WAVE playing a user slot (SET / SRC / TABL on SOUND): the button says so, "USR1 · SAW ENSEMBLE"
+        // (the sound's other values are still that factory sound's)
+        val source = if (c.engineName(m.engine) in USER_SOURCE) m.params.getOrNull(c.p("E0"))?.text else null
+        sound.labels = if (source != null && source.startsWith("USR"))
+            sound.choices.mapIndexed { i, n -> if (i == m.preset) "$source · $n" else n } else null
         sound.show(m.preset)
         mute.on = m.value(c.p("MUTE")) != 0
         hold.on = m.value(c.p("ARP_HOLD")) != 0

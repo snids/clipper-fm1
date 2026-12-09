@@ -76,6 +76,8 @@ what happened.
    are (macros, drive, sends, insert mix, level, pan, filter). **RST** (right of the FX switcher) puts the faders back as
    the sound sets them (macros, drive, sends, insert mix), pan and filter to the middle; the level, the sound, its
    values edited on SOUND and the arpeggiator stay.
+12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
+   button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
 
 ## Done
 
