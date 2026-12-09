@@ -103,6 +103,11 @@ expected, what happened.
    them); channels 1-4 and the master as at the start. Again: a new draw.
 8. SAMPLES: six slots, USR1-6; the help text at the top shows whole. A sample in USR5 plays on SAMPLE (SET USR5,
    at the end of the SET menu, after the factory sets) and GRAIN; a wavetable in USR6 on WAVE (TABL USR6).
+9. Macros: TIMBR now does something on every engine, and something other than BRITE: DIGITAL (feedback: grit; BRITE
+   the brightness), ANALOG (drive), TRIO (detune), LOFI (duty, crush), SAMPLE (drive), WHEEL (overdrive; BRITE tilts
+   the drawbars), PHYS (structure), ACID (distortion), STRINGS (shape), MACRO (TIMB), WSEQ (crossfade), HYBRID (M2,
+   the oscillators' shapes), FM6 (feedback). TERRAIN with TIMBR down is no longer silent. The other engines as before
+   (WAVE: the table's position, GRAIN: the position, JUNO: PW ...).
 
 ## What is where
 

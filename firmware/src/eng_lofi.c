@@ -120,9 +120,15 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     const int16_t *p = t->p;
     uint32_t chip = (uint32_t)p[P_E0], wave = (uint32_t)p[P_E1], i;
     uint32_t stepc = chip == CHIP_STEP;
-    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[(p[P_E2] / 32) & 3]
-                          : 0x20000000u * (1u + (uint32_t)p[P_E2] / 32u);   /* 12.5 / 25 / 37.5 / 50 % */
+#if PORT_TIMBRE                                         /* TIMBR: DUTY (WRAM: its table) and, turned up, CRSH */
+    int32_t e2 = clamp(p[P_E2] + TMB(m), 0, 127);
+    int32_t crush = stepc ? 0 : clamp(p[P_E3] + (TMB(m) > 0 ? TMB(m) : 0), 0, 127);
+#else
+    int32_t e2 = p[P_E2];
     int32_t crush = stepc ? 0 : p[P_E3];                /* STEP: CRSH is the envelope */
+#endif
+    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[(e2 / 32) & 3]
+                          : 0x20000000u * (1u + (uint32_t)e2 / 32u);   /* 12.5 / 25 / 37.5 / 50 % */
     int32_t bits = chip == CHIP_8BIT ? 8 : chip == CHIP_1BIT ? 1 : 4;
     int32_t hold = 1 + crush / 8 + (chip == 1u ? 1 : 0);
     int32_t lpk = 3000 + (p[P_E7] << 8) + (m->cutoff > 0 ? m->cutoff : 0);
@@ -130,7 +136,7 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t ar = p[P_E6];
     int32_t pitch, held = v->s[0], cnt = v->s[1], lp = v->s[4];   /* state in locals: out[] may alias v->s[] */
     uint32_t inc, ph0 = v->ph[0], lfsr = (uint32_t)v->s[2];
-    const uint8_t *wr = WRAM[((uint32_t)p[P_E2] >> 3) & 15u];
+    const uint8_t *wr = WRAM[((uint32_t)e2 >> 3) & 15u];
     int32_t wdc = 0;
     if (wave == RW_WRAM) {                              /* the table's mean: no DC from lopsided shapes */
         int32_t sum = 0;

@@ -670,7 +670,11 @@ static void hy_sources(const track_t *t, const voice_t *v, const hy_voice_t *hv,
     s[HS_EXPR] = c->expr * 258;
     s[HS_RAND] = hv->rnd;
     s[HS_M1] = t->p[P_E4] * 258;
+#if PORT_TIMBRE                                      /* TIMBR: M2 too (as CC 17 sets it on HYBRID) */
+    s[HS_M2] = clamp(t->p[P_E5] + TMB(m), 0, 127) * 258;
+#else
     s[HS_M2] = t->p[P_E5] * 258;
+#endif
     s[HS_M3] = t->p[P_E6] * 258;
     s[HS_M4] = t->p[P_E7] * 258;
     s[HS_ONE] = 32767;
@@ -745,7 +749,11 @@ static void hybrid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         int32_t f3[CTL];                             /* (0.7: on the stack, the voices render on two cores) */
         for (k = 0; k < HY_NOSC; k++) {
             const hy_osc_t *o = &P->osc[k];
+#if PORT_TIMBRE
+            int32_t shp = ((int32_t)o->shape << 8) + ((md[HD_SH1 + k] * 127) >> 7) + m->timbre;   /* TIMBR */
+#else
             int32_t shp = ((int32_t)o->shape << 8) + ((md[HD_SH1 + k] * 127) >> 7);
+#endif
             const int32_t *prev = k ? buf[k - 1u] : 0;
             if (!o->type || (!lv[k] && !(k < 2u && ring) && !(k + 1u < HY_NOSC && P->osc[k + 1u].type == HO_FM))) {
                 if (o->type) {                       /* silent: the phase still runs (no jump when it comes back) */

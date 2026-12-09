@@ -27,6 +27,7 @@
 #define VOICE_BUDGET 32          /* voices sounding at once, all strips: every strip its 8 (the tablet: 13 % load, 15 % peak with 16) */
 #endif
 #define WT_CACHES NPART          /* WAVE: each strip its own band-limited table */
+#define PORT_TIMBRE 1            /* TIMBR on every engine (core.h, the engines) */
 #define SMP_SEL_MIN 0            /* SAMPLE's SET and GRAIN's SRC offer the user slots USR1..6 too (clipper_slots.c) */
 #define SMP_BYTE(i) (*(const uint8_t *)((uintptr_t)SMP_DATA + (uintptr_t)(i)))   /* (a slot: past SMP_DATA) */
 #define FELUCCA_UAC 0

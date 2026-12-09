@@ -276,8 +276,13 @@ static void trio_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t base = pitch_inc(m->pitch16);
     int32_t fine = (base >> 12) ? (int32_t)(m->inc - base) / (int32_t)(base >> 12) : 0;
     uint32_t inc1 = m->inc;
-    uint32_t inc2 = trio_inc(m->pitch16, p[P_E1], p[P_E3], fine);
-    uint32_t inc3 = trio_inc(m->pitch16, p[P_E2], -p[P_E3], fine);
+#if PORT_TIMBRE                                      /* TIMBR: DTN too, +-25 cents (the shape: PW) */
+    int32_t dtn = clamp(p[P_E3] + TMB(m) * 25 / 64, 0, 50);
+#else
+    int32_t dtn = p[P_E3];
+#endif
+    uint32_t inc2 = trio_inc(m->pitch16, p[P_E1], dtn, fine);
+    uint32_t inc3 = trio_inc(m->pitch16, p[P_E2], -dtn, fine);
     int32_t duty = clamp((p[P_E7] << 8) + m->shape - (64 << 8), 768, 32000);   /* Q15 */
     trio_pw_t q;
     uint32_t mode = (uint32_t)p[P_E4] & 3u;

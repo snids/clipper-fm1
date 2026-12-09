@@ -849,6 +849,82 @@ static void check_slots(void)
     quiet();
 }
 
+/* TIMBR (PORT_TIMBRE): on the engines that ignored the shape, or read it as the cutoff, it moves a value of its own */
+static int eng_named(const char *name)
+{
+    int e;
+    for (e = 0; e < cl_engines() && strcmp(cl_engine_name(e), name); e++)
+        ;
+    return e;
+}
+static void tmb_meas(int e, int mac, int v, double *bright, double *db)
+{
+    static float b[2 * 2048];
+    double s = 0, d = 0;
+    float last = 0;
+    uint32_t k, i;
+    quiet();
+    cl_set_sound(0, e, 0);
+    cl_set(0, P("MAC1"), 0);
+    cl_set(0, P("MAC2"), 0);
+    if (mac >= 0)
+        cl_set(0, mac, v);
+    for (k = 0; k < 5u; k++)
+        cl_tick();
+    midi3(0x90, 48, 100);
+    for (k = 0; k < 14u; k++) {
+        cl_tick();
+        cl_render(b, 2048);
+        if (k < 2u)
+            continue;
+        for (i = 0; i < 2048u; i++) {
+            float x = b[2 * i] + b[2 * i + 1];
+            s += (double)x * x;
+            d += (double)(x - last) * (x - last);
+            last = x;
+        }
+    }
+    midi3(0x80, 48, 0);
+    *bright = s > 0 ? d / s : 0;
+    *db = 10.0 * log10(s / (12.0 * 2048.0) + 1e-12);
+}
+static void check_timbre(void)
+{
+    static const char *const E[] = {"ANALOG", "DIGITAL", "LOFI", "SAMPLE", "WHEEL", "PHYS", "ACID", "STRINGS", "MACRO",
+                                    "WSEQ"};
+    int m1 = P("MAC1"), m2 = P("MAC2"), ok = 1;
+    uint32_t k;
+    char what[400] = "";
+    double b0, l0, b1, l1, r;
+    routing_default();
+    for (k = 0; k < sizeof E / sizeof E[0]; k++) {
+        int e = eng_named(E[k]);
+        tmb_meas(e, -1, 0, &b0, &l0);
+        tmb_meas(e, m2, 63, &b1, &l1);
+        r = b0 > 0 ? b1 / b0 : 0;
+        if (!(fabs(log(r)) > 0.08 || fabs(l1 - l0) > 1.0))
+            ok = 0;
+        snprintf(what + strlen(what), sizeof what - strlen(what), " %s %.2f/%+.1f", E[k], r, l1 - l0);
+    }
+    check(ok, "TIMBR up changes every engine it now reaches:%s (brightness ratio / dB)", what);
+    tmb_meas(eng_named("DIGITAL"), -1, 0, &b0, &l0);
+    tmb_meas(eng_named("DIGITAL"), m1, -64, &b1, &l1);
+    r = b1 / b0;
+    tmb_meas(eng_named("DIGITAL"), m2, -64, &b1, &l1);
+    check(r < 0.5 && fabs(b1 / b0 - 1) < 0.08, "DIGITAL: BRITE down darkens it (%.2f), TIMBR down does not (%.2f)", r, b1 / b0);
+    tmb_meas(eng_named("WHEEL"), -1, 0, &b0, &l0);
+    tmb_meas(eng_named("WHEEL"), m1, 63, &b1, &l1);
+    r = b1 / b0;
+    tmb_meas(eng_named("TERRAIN"), -1, 0, &b0, &l0);
+    tmb_meas(eng_named("TERRAIN"), m2, -64, &b1, &l1);
+    check(r > 1.5 && l1 > l0 - 30.0, "WHEEL: BRITE up brightens it (%.2f); TERRAIN: TIMBR down is not silence (%+.1f dB)",
+          r, l1 - l0);
+    quiet();
+    routing_default();
+    cl_set(0, m2, 0);
+    cl_set_sound(0, 12, 0);
+}
+
 static void check_load(const char *dir)
 {
     static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
@@ -902,6 +978,7 @@ static int cmd_check(const char *dir)
     check_state();
     check_reset();
     check_slots();
+    check_timbre();
     check_load(dir);
     check_sounds(dir);
     printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);

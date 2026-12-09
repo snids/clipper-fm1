@@ -223,7 +223,11 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * source samples an output sample if that is more (a 16 kHz
                                                          * set, one zone: its pitch went flat 3 octaves over its root) */
     int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
+#if PORT_TIMBRE
+    int32_t drv = clamp(p[P_E6] + TMB(m), 0, 127), sh = bits / 10;   /* TIMBR: DRV */
+#else
     int32_t drv = p[P_E6], sh = bits / 10;
+#endif
     vmod_t m0;
     if (stepq > (lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX))
         stepq = lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX;

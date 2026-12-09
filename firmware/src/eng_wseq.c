@@ -103,7 +103,11 @@ static void wseq_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     tsvf_t flt;
     if (len < 64u)
         len = 64u;
+#if PORT_TIMBRE
+    xf = len * (uint32_t)clamp(p[P_E2] + TMB(m), 0, 127) / 128u;   /* TIMBR: XFADE */
+#else
     xf = len * (uint32_t)clamp(p[P_E2], 0, 127) / 128u;
+#endif
     if (xf)
         xinv = (256u << 16) / xf;                    /* (the fade's position: one multiply a sample) */
     into = len - xf;

@@ -51,6 +51,7 @@ The firmware is changed only through `#ifndef` hooks whose default is the FM-1's
 | `RING_PUBLISH` / `RING_ACQUIRE` | compiler barrier / nothing | real fences (the MIDI queue, patch and fade hand-offs, WAVE's tables) |
 | `SMP_SEL_MIN` | `SMP_SET_MIN` | 0: SAMPLE's SET and GRAIN's SRC offer the user slots USR1-4 (values 0-3) |
 | `SMP_NSLOTS` (`SMP_XNAMES`, `WT_XNAMES`) | `SMP_USER_SLOTS` (4) | 6: USR5-6 after the factory sets in SET / SRC (stored values keep their meaning), after USR4 in TABL (`cl_slot_value` gives the value) |
+| `PORT_TIMBRE` | 0 | 1: the TIMBR macro reaches every engine (`vmod_t.timbre`): DIGITAL FB (BRITE keeps the index), ANALOG DRV, TRIO DTN, LOFI DUTY / CRSH, SAMPLE DRV, WHEEL DRV (and BRITE tilts its bars), PHYS STRC, ACID DIST, STRINGS SHP, MACRO TIMB, WSEQ XFADE, HYBRID M2 and the oscillators' shapes, FM6 the feedback's whole range; TERRAIN's radius never 0 (silence) |
 | `SMP_BYTE(i)` | `SMP_DATA[i]` | a read by address, so a slot's zones (offsets from `SMP_DATA`) work wherever the slots lie |
 
 **User slots** (`clipper_slots.c`, included by `clipper_core.c`): six slots of 0x14000 bytes, as the FM-1's flash (it has four).

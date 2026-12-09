@@ -123,6 +123,9 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
 {
     int32_t d = DRW_REG[(uint32_t)p[P_E0] & 15u][k] - '0';
     d += k < 2u ? p[P_E1] : k < 4u ? p[P_E2] : p[P_E3];
+#if PORT_TIMBRE                                         /* BRITE: the upper bars up and the sub bars down (+-4) */
+    d += (k < 2u ? -clamp(p[P_MAC1], -64, 63) : k < 4u ? 0 : clamp(p[P_MAC1], -64, 63)) / 16;
+#endif
     return clamp(d, 0, 8);
 }
 
@@ -149,8 +152,13 @@ static void drawbar_block(track_t *t)
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
     T->clk = p[P_E5] * 180;
-    if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
-        T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
+#if PORT_TIMBRE
+    int32_t e6 = clamp(p[P_E6] + clamp(p[P_MAC2], -64, 63), 0, 127);   /* TIMBR: DRV (the overdrive) */
+#else
+    int32_t e6 = p[P_E6];
+#endif
+    if (e6) {                                           /* y = 6 / (2 + g) tanh(g x / 2) */
+        T->dg = 256 + e6 * 6;                           /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
     } else {
         T->dg = 0;

@@ -201,12 +201,24 @@ static void macro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     gain = 32767 - shut;
     for (i = 0; i < n; i++)
         acc[i] = 0;
+#if PORT_TIMBRE
+    {
+        int32_t tb = clamp(p[P_E2] + TMB(m), 0, 127);   /* TIMBR: TIMB */
+        switch (model) {
+        case 0: mac_chord(v, acc, n, m->inc, p[P_E1], tb, p[P_E3]); break;
+        case 1: mac_swarm(v, acc, n, m->inc, part, p[P_E1], tb, p[P_E3]); break;
+        case 2: mac_additive(v, acc, n, m->inc, p[P_E1], tb, p[P_E3]); break;
+        default: mac_speech(v, acc, n, m->inc, p[P_E1], tb, p[P_E3]); break;
+        }
+    }
+#else
     switch (model) {
     case 0: mac_chord(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
     case 1: mac_swarm(v, acc, n, m->inc, part, p[P_E1], p[P_E2], p[P_E3]); break;
     case 2: mac_additive(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
     default: mac_speech(v, acc, n, m->inc, p[P_E1], p[P_E2], p[P_E3]); break;
     }
+#endif
     if (model != 3u) {                               /* the low-pass, closing with the gate (up to 3 octaves) */
         int32_t ic1 = v->s[0], ic2 = v->s[1];
         tsvf_t flt;

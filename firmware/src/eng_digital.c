@@ -41,7 +41,12 @@ static void digital_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->s[4] += mulq16((1 << 22) - v->s[4], ENV_EXP[p[P_E5] & 127]);
     me = v->s[4] >> 9;                                         /* Q15 */
     idx = (p[P_E4] * me) >> 15;                                 /* 0..127 */
+#if PORT_TIMBRE                                                /* TIMBR: FB (BRITE moves the index) */
+    idx = clamp(idx + ((m->cutoff + m->shape - m->timbre - (64 << 8)) >> 8) + (v->vel - 96) / 4, 0, 127);
+    fb = clamp(fb + TMB(m), 0, 127);
+#else
     idx = clamp(idx + ((m->cutoff + m->shape - (64 << 8)) >> 8) + (v->vel - 96) / 4, 0, 127);
+#endif
     {   /* (Clipper 0.9) anti-aliasing: the index held where the sidebands (Carson: (index + 1) x the modulator)
          * would pass ~16 kHz, from the fastest operator that modulates in this algorithm; a high note gets a
          * little less bright instead of folding back as noise */

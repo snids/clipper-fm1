@@ -39,6 +39,10 @@ static void terrain_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     const int16_t *p = t->p;
     const int16_t *T = TERRAIN[(uint32_t)p[P_E0] % TER_COUNT];
     int32_t r = p[P_E1] * 129 + (m->shape - (64 << 8)), orb = p[P_E4], ry, a8 = 0;
+#if PORT_TIMBRE
+    if (r < 1032)                                    /* (a small radius at least: 0 is silence) */
+        r = 1032;
+#endif
     int32_t ic1 = v->s[0], ic2 = v->s[1], dc = v->s[2], over = m->pitch16 - 84 * 16;
     uint32_t i, ph = v->ph[0], inc = m->inc, cx = (uint32_t)p[P_E2] << 25, cy = (uint32_t)p[P_E3] << 25;
     tsvf_t flt;

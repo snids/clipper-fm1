@@ -64,6 +64,11 @@ what happened.
    them); channels 1-4 and the master as at the start. Again: a new draw.
 8. SAMPLES: six slots, USR1-6; the help text at the top shows whole. A sample in USR5 plays on SAMPLE (SET USR5,
    at the end of the SET menu, after the factory sets) and GRAIN; a wavetable in USR6 on WAVE (TABL USR6).
+9. Macros: TIMBR now does something on every engine, and something other than BRITE: DIGITAL (feedback: grit; BRITE
+   the brightness), ANALOG (drive), TRIO (detune), LOFI (duty, crush), SAMPLE (drive), WHEEL (overdrive; BRITE tilts
+   the drawbars), PHYS (structure), ACID (distortion), STRINGS (shape), MACRO (TIMB), WSEQ (crossfade), HYBRID (M2,
+   the oscillators' shapes), FM6 (feedback). TERRAIN with TIMBR down is no longer silent. The other engines as before
+   (WAVE: the table's position, GRAIN: the position, JUNO: PW ...).
 
 ## Done
 
@@ -115,3 +120,7 @@ what happened.
 - Phase 4: six user slots (`SMP_NSLOTS` hook: USR5-6 after the sets, so stored SET values keep their meaning;
   `cl_slot_value`; checked); the SAMPLES page's help text no longer cut off; INITIALIZE draws a random engine and
   sound per strip.
+- TIMBR on every engine (the user's report: it often did little, and on DIGITAL the same as BRITE): the
+  `PORT_TIMBRE` hook (`vmod_t.timbre`, the macro alone; the shape and its modulation as on the FM-1), a target of
+  its own per engine (see `firmware/port/README.md`), BRITE on WHEEL; checked in `clipper_cli check` (measured: 12
+  engines had TIMBR doing nothing, DIGITAL the same as BRITE, TERRAIN silent at TIMBR -64).

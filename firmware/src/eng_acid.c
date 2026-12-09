@@ -44,7 +44,11 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t acc = v->vel >= 120u ? p[P_E5] * 258 : 0;               /* Q15 accent amount */
     int32_t fenv = v->s[4], aenv = v->s[5], swp = v->s[6], hp = v->s[7];
     int32_t ls[4] = {v->s[0], v->s[1], v->s[2], v->s[3]};
+#if PORT_TIMBRE
+    int32_t cut, res, gain, dist = clamp(p[P_E6] + TMB(m), 0, 127), dg = 32768 + dist * 1024, dw = dist * 258;   /* TIMBR: DIST */
+#else
     int32_t cut, res, gain, dist = p[P_E6], dg = 32768 + dist * 1024, dw = dist * 258;
+#endif
     ladder_t lad;
     /* the envelopes, once a block: the filter's decays at DEC (an accent: short), the accent's fast */
     fenv = (int32_t)(((int64_t)fenv * acid_block_k(acc ? 60u : 50u + (uint32_t)p[P_E4] * 3u / 5u)) >> 16);   /* (to -60 dB:

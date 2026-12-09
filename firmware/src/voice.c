@@ -1541,6 +1541,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+#if PORT_TIMBRE
+        m.timbre = 0;
+#endif
 #if CLIPPER_SYNTH
         {   /* VEL>F: around velocity 96, up to ~2 octaves up (127) and ~4.5 down (32); CUT: up to ~4 octaves,
              * WAH: the sound's LFO on the cutoff, up to ~+-2 octaves; SHP: the shape up to its top */
@@ -1564,6 +1567,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (mac3)                                   /* .. MOTN: LFO 3 on the cutoff, up to +-24 steps */
                 m.cutoff += (l3free * mac3) >> 10;
             m.shape = clamp(m.shape + mac2 * 128, 0, 127 << 8);   /* .. TIMBR: +-32 steps of the shape */
+#if PORT_TIMBRE
+            m.timbre = mac2 * 128;
+#endif
             if (vint)                                   /* (0.9) VINTAGE: each voice's filter a little off */
                 m.cutoff += ((vcard((uint32_t)(t - trk) * NVOICE + i, 1u) * 400) >> 15) * vint >> 7;
             if (mshp)

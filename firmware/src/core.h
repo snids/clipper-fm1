@@ -30,6 +30,11 @@ static volatile uint32_t diag_peak;      /* the worst half (render + TIMER5 in i
 #ifndef PORT_STRIPS
 #define PORT_STRIPS 0
 #endif
+#ifndef PORT_TIMBRE              /* the Android port: 1, the TIMBR macro reaches every engine (vmod_t.timbre, voice.c):
+                                  * those that ignore the shape, or read it as the cutoff, give it a target of their
+                                  * own; 0 = the FM-1 (TIMBR moves the shape only) */
+#define PORT_TIMBRE 0
+#endif
 #ifndef VOICE_BUDGET
 #define VOICE_BUDGET NVOICE      /* voices sounding at once, all parts together (voice.c) */
 #endif
@@ -262,10 +267,16 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t amp0, amp1;          /* Q15 ramp over the block */
     int32_t cutoff;              /* 0..127 << 8 */
     int32_t shape;               /* 0..127 << 8 */
+#if PORT_TIMBRE
+    int32_t timbre;              /* the TIMBR macro alone, -64..63 << 7 (it is in shape too) */
+#endif
     int32_t envq15;              /* env value (for engines that use it as a mod source) */
     int32_t fine;                /* the residual below 1/16 semitone in inc: unison detune, TUNE, the glide's
                                   * fraction (1/4096); FM6 reads it (the others take inc) */
 } vmod_t;
+#if PORT_TIMBRE
+#define TMB(m) ((m)->timbre >> 7)   /* TIMBR as an offset to an engine value: -64..63 */
+#endif
 
 typedef struct {
     const char *name;

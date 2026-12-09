@@ -43,7 +43,11 @@ static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t part = (uint32_t)(t - trk) % NPART, i, k;
     int32_t g16 = p[P_E0] * 34, g8 = p[P_E1] * 34, g4 = p[P_E2] * 34;  /* Q15 / 7.5 (three taps, three
                                                                          * registers: headroom for chords) */
+#if PORT_TIMBRE
+    int32_t ens = p[P_E3], shp = clamp(p[P_E6] + TMB(m), 0, 127) * 258;   /* TIMBR: SHP */
+#else
     int32_t ens = p[P_E3], shp = p[P_E6] * 258;
+#endif
     int32_t ic1 = v->s[0], ic2 = v->s[1];
     uint32_t inc16 = m->inc >> 1;
     tsvf_t flt;
