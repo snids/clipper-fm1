@@ -38,6 +38,7 @@ object ClipperBridge {
     external fun engineName(engine: Int): String
     external fun presets(engine: Int): Int
     external fun presetName(engine: Int, preset: Int): String
+    external fun macroImpact(engine: Int, preset: Int): Int   // BRITE (bits 0-1), TIMBR (2-3): 0 none, 1 a little, 2 clearly
     external fun bankSize(): Int                             // every factory sound, grouped by kind
     external fun bankEngine(i: Int): Int
     external fun bankPreset(i: Int): Int

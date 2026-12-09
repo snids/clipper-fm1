@@ -19,6 +19,7 @@ class Catalogue(
     val keys: List<String>,          // the strip parameters' keys, by index
     val masterKeys: List<String>,
     val ccs: IntArray,               // the CC that sets each strip parameter, -1 none
+    val impact: List<IntArray>,      // per engine and sound: how much BRITE and TIMBR change it (macroImpact)
 ) {
     private val index = keys.withIndex().associate { it.value to it.index }
     private val masterIndex = masterKeys.withIndex().associate { it.value to it.index }
@@ -27,6 +28,9 @@ class Catalogue(
     fun m(key: String): Int = masterIndex[key] ?: -1
     fun soundName(s: Sound) = presetNames.getOrNull(s.engine)?.getOrNull(s.preset) ?: "?"
     fun engineName(e: Int) = engineNames.getOrElse(e) { "?" }
+    // How much macro k (0 BRITE, 1 TIMBR) changes the factory sound: 0 not audibly, 1 a little, 2 clearly.
+    fun macroImpact(engine: Int, preset: Int, k: Int): Int =
+        ((impact.getOrNull(engine)?.getOrNull(preset) ?: 0xF) shr (2 * k)) and 3
 
     companion object {
         fun read(): Catalogue {
@@ -44,6 +48,7 @@ class Catalogue(
                 (0 until n).map { ClipperBridge.paramKey(it) },
                 (0 until ClipperBridge.masterCount()).map { ClipperBridge.masterKey(it) },
                 IntArray(n) { ClipperBridge.paramCc(it) },
+                (0 until engines).map { e -> IntArray(presets[e].size) { ClipperBridge.macroImpact(e, it) } },
             )
         }
     }

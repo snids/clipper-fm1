@@ -301,6 +301,7 @@ JNI(jint, engines)(JNIEnv *, jobject) { return cl_engines(); }
 JNI(jstring, engineName)(JNIEnv *env, jobject, jint e) { return str(env, cl_engine_name(e)); }
 JNI(jint, presets)(JNIEnv *, jobject, jint e) { return cl_presets(e); }
 JNI(jstring, presetName)(JNIEnv *env, jobject, jint e, jint p) { return str(env, cl_preset_name(e, p)); }
+JNI(jint, macroImpact)(JNIEnv *, jobject, jint e, jint p) { return cl_macro_impact(e, p); }
 JNI(jint, bankSize)(JNIEnv *, jobject) { return cl_bank_size(); }
 JNI(jint, bankEngine)(JNIEnv *, jobject, jint i) { return cl_bank_engine(i); }
 JNI(jint, bankPreset)(JNIEnv *, jobject, jint i) { return cl_bank_preset(i); }

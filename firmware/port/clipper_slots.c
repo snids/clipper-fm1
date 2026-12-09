@@ -479,3 +479,17 @@ int cl_slot_value(int k, int kind)
     return k < SMP_USER_SLOTS ? k : (int)SMP_NSETS + k;
 }
 _Static_assert(CL_SLOTS == SMP_NSLOTS, "clipper_core.h's CL_SLOTS");
+
+/* ---- the macros' measured effect per factory sound (macro_impact.h: `clipper_cli impact`) */
+#include "macro_impact.h"
+int cl_macro_impact(int e, int p)
+{
+    int k, at = 0;
+    if (e < 0 || e >= (int)NENGINES || p < 0)
+        return 2 | 2 << 2;
+    for (k = 0; k < e; k++)
+        at += cl_presets(k);
+    if (p >= cl_presets(e) || at + p >= (int)(sizeof CL_MACRO_IMPACT))
+        return 2 | 2 << 2;                         /* (not measured: as if clearly) */
+    return CL_MACRO_IMPACT[at + p];
+}

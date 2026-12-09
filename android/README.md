@@ -15,7 +15,8 @@ SOUND and PATCHES pages show), its channel (KEYS: the keyboard below, not MIDI; 
 (that engine's sounds, ◀ ▶ to step); **SOUNDS BY KIND**: every factory sound grouped as on the FM-1 (BASS, KEYS,
 PAD ...), choosing engine and sound together; **MUTE**, the arpeggiator (ARP: OFF, UP, DN ... TURNG) and its
 **HOLD**; then eight faders: the four macros (BRITE TIMBR MOTN SPACE), two effects (**FX** switches between filter /
-drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. Centred
+drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. BRITE and TIMBR are shaded by how much they change the
+sound (the strip's colour: clearly; darker: a little; very dark: not audibly). Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
 finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays every strip
 whose channel is KEYS (several: layered). A strip's own OCT moves it up or down; KEYS VELOCITY (on MASTER ·
@@ -108,6 +109,9 @@ expected, what happened.
    the drawbars), PHYS (structure), ACID (distortion), STRINGS (shape), MACRO (TIMB), WSEQ (crossfade), HYBRID (M2,
    the oscillators' shapes), FM6 (feedback). TERRAIN with TIMBR down is no longer silent. The other engines as before
    (WAVE: the table's position, GRAIN: the position, JUNO: PW ...).
+10. STRIPS: the BRITE and TIMBR faders are shaded by how much they change the strip's sound: the strip's colour
+   (clearly), darker (a little), very dark (not audibly). Changing the sound changes the shade (e.g. most DIGITAL
+   sounds: both bright; some FMX sounds: BRITE very dark).
 
 ## What is where
 

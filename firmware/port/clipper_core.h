@@ -40,6 +40,8 @@ int cl_engines(void);                            /* 23 */
 const char *cl_engine_name(int e);
 int cl_presets(int e);                           /* the engine's factory sounds */
 const char *cl_preset_name(int e, int p);
+int cl_macro_impact(int e, int p);               /* how much BRITE (bits 0-1) and TIMBR (2-3) change the sound: 0 not
+                                                  * audibly, 1 a little, 2 clearly (macro_impact.h, measured) */
 int cl_bank_size(void);                          /* every factory sound by kind (BASS KEYS ...): the browser */
 int cl_bank_engine(int i);
 int cl_bank_preset(int i);

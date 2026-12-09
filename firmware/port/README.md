@@ -54,6 +54,10 @@ The firmware is changed only through `#ifndef` hooks whose default is the FM-1's
 | `PORT_TIMBRE` | 0 | 1: the TIMBR macro reaches every engine (`vmod_t.timbre`): DIGITAL FB (BRITE keeps the index), ANALOG DRV, TRIO DTN, LOFI DUTY / CRSH, SAMPLE DRV, WHEEL DRV (and BRITE tilts its bars), PHYS STRC, ACID DIST, STRINGS SHP, MACRO TIMB, WSEQ XFADE, HYBRID M2 and the oscillators' shapes, FM6 the feedback's whole range; TERRAIN's radius never 0 (silence) |
 | `SMP_BYTE(i)` | `SMP_DATA[i]` | a read by address, so a slot's zones (offsets from `SMP_DATA`) work wherever the slots lie |
 
+**Macro impact** (`macro_impact.h`, from `clipper_cli impact`; `cl_macro_impact`): how much BRITE and TIMBR change
+each factory sound, measured (the app shades the strip faders by it). Regenerate after a change to an engine:
+`build/clipper_cli impact > firmware/port/macro_impact.h` (`tests/run_tests.sh` fails while it is stale).
+
 **User slots** (`clipper_slots.c`, included by `clipper_core.c`): six slots of 0x14000 bytes, as the FM-1's flash (it has four).
 `cl_slot_import` reads a WAV (PCM 8-32 bit or float, any rate; stereo mixed) into a sample (IMA ADPCM at 22.05 kHz,
 the FM-1's format, up to 7.3 s) or a wavetable (16 frames of 128 harmonics; Serum's `<!>` frame size or a guess);

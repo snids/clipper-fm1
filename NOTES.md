@@ -69,6 +69,9 @@ what happened.
    the drawbars), PHYS (structure), ACID (distortion), STRINGS (shape), MACRO (TIMB), WSEQ (crossfade), HYBRID (M2,
    the oscillators' shapes), FM6 (feedback). TERRAIN with TIMBR down is no longer silent. The other engines as before
    (WAVE: the table's position, GRAIN: the position, JUNO: PW ...).
+10. STRIPS: the BRITE and TIMBR faders are shaded by how much they change the strip's sound: the strip's colour
+   (clearly), darker (a little), very dark (not audibly). Changing the sound changes the shade (e.g. most DIGITAL
+   sounds: both bright; some FMX sounds: BRITE very dark).
 
 ## Done
 
@@ -124,3 +127,9 @@ what happened.
   `PORT_TIMBRE` hook (`vmod_t.timbre`, the macro alone; the shape and its modulation as on the FM-1), a target of
   its own per engine (see `firmware/port/README.md`), BRITE on WHEEL; checked in `clipper_cli check` (measured: 12
   engines had TIMBR doing nothing, DIGITAL the same as BRITE, TERRAIN silent at TIMBR -64).
+- The strips' BRITE and TIMBR faders shaded by their effect on the sound (the user's idea): `clipper_cli impact`
+  renders every factory sound with each macro down, at 0 and up (each from the same state: a fork, so the renders
+  are exact), compares third-octave spectra and writes `firmware/port/macro_impact.h` (0 under 1 dB rms, 1 under
+  3 dB, 2 above); `cl_macro_impact`; `tests/run_tests.sh` checks the header is current. Measured: BRITE 42 sounds
+  none, 20 a little; TIMBR 41 none, 70 a little (of 407). The shade follows the factory sound, not later edits of
+  its values. Ideas: FMX's BRITE (16 sounds: nothing), HYBRID and FM6's TIMBR.

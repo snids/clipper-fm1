@@ -62,10 +62,19 @@ class ParamControl(
             setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
     }
+    private val baseColour = colour
     private val fader = Fader(context).apply {
         this.vertical = this@ParamControl.vertical
         stripDp = if (tall) 22 else if (this@ParamControl.vertical) 16 else if (rowDp > 40) 18 else 12
         accentColor = colour
+    }
+
+    // How much the fader changes the sound (the strip's BRITE and TIMBR): 2 clearly, the colour; 1 a little, darker;
+    // 0 not audibly, very dark.
+    fun shade(level: Int) {
+        val f = when (level) { 2 -> 1f; 1 -> 0.55f; else -> 0.25f }
+        val c = baseColour
+        fader.accentColor = Color.rgb((Color.red(c) * f).toInt(), (Color.green(c) * f).toInt(), (Color.blue(c) * f).toInt())
     }
     private val value = context.text("", 13f, Color.WHITE).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
     private val choice = ChoiceButton(context, 13f)

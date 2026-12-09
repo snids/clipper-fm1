@@ -200,6 +200,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             arp.show(arpState.value - arpState.min)
         }
         faders.forEach { f -> if (f.index >= 0) f.show(m.params.getOrNull(f.index)) }
+        faders[0].shade(c.macroImpact(m.engine, m.preset, 0))      // BRITE, TIMBR: how much they change this sound
+        faders[1].shade(c.macroImpact(m.engine, m.preset, 1))
     }
 
     // Called every 50 ms by the screen.

@@ -4,13 +4,16 @@
  *   clipper_cli check [DIR]        every engine and sound, routing, octave, parameters, CCs, program change, the
  *                                  arpeggiator on every strip, WAVE on two strips, state, patches, load; WAVs in DIR
  *   clipper_cli threads [SECS]     a real-time audio thread, MIDI and control from others; then the audio stalls
- *   clipper_cli midi IN.mid OUT.wav  a standard MIDI file through the strips (channels 1..4) */
+ *   clipper_cli midi IN.mid OUT.wav  a standard MIDI file through the strips (channels 1..4)
+ *   clipper_cli impact [-v]        how much BRITE and TIMBR change each factory sound (firmware/port/macro_impact.h) */
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "clipper_core.h"
 
 static int fails;
@@ -1223,6 +1226,170 @@ static int cmd_midi(const char *in, const char *out)
     return 0;
 }
 
+/* ---- clipper_cli impact: how much BRITE and TIMBR change each factory sound (the strip faders' shade, the app) */
+#define IM_FFT 4096u
+#define IM_NB 30                                    /* third-octave bands from 31.5 Hz */
+static void im_fft(float *re, float *im, uint32_t n)
+{
+    uint32_t i, j = 0, len, k;
+    for (i = 1; i < n; i++) {
+        uint32_t bit = n >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            float t = re[i]; re[i] = re[j]; re[j] = t;
+            t = im[i]; im[i] = im[j]; im[j] = t;
+        }
+    }
+    for (len = 2; len <= n; len <<= 1) {
+        double a = -2.0 * 3.14159265358979 / len;
+        for (i = 0; i < n; i += len)
+            for (k = 0; k < len / 2u; k++) {
+                float wr = (float)cos(a * k), wi = (float)sin(a * k);
+                float xr = re[i + k + len / 2u] * wr - im[i + k + len / 2u] * wi;
+                float xi = re[i + k + len / 2u] * wi + im[i + k + len / 2u] * wr;
+                re[i + k + len / 2u] = re[i + k] - xr, im[i + k + len / 2u] = im[i + k] - xi;
+                re[i + k] += xr, im[i + k] += xi;
+            }
+    }
+}
+/* a child of the prepared state: the macro set, a chord held 0.8 s; its third-octave spectrum (energy) */
+static void im_child(int mac, int v, double *band)
+{
+    static float x[2 * 36864], re[IM_FFT], im[IM_FFT];
+    uint32_t i, f, k, n = 36864u;
+    if (mac >= 0)
+        cl_set(0, mac, v);
+    for (i = 0; i < 4u; i++)
+        cl_tick();
+    midi3(0x90, 48, 100);
+    midi3(0x90, 55, 90);
+    midi3(0x90, 64, 80);
+    for (i = 0; i < n; i += 2048u) {
+        if (!(i % 4096u))
+            cl_tick();
+        cl_render(x + 2 * i, 2048);
+    }
+    memset(band, 0, IM_NB * sizeof *band);
+    for (f = 0; f + IM_FFT <= n; f += IM_FFT / 2u) {
+        for (i = 0; i < IM_FFT; i++) {
+            float w = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * i / IM_FFT);
+            re[i] = (x[2 * (f + i)] + x[2 * (f + i) + 1]) * w;
+            im[i] = 0;
+        }
+        im_fft(re, im, IM_FFT);
+        for (k = 1; k < IM_FFT / 2u; k++) {
+            double hz = (double)k * CL_RATE / IM_FFT, b = 3.0 * log2(hz / 31.5);
+            int bi = (int)floor(b + 0.5);
+            if (bi >= 0 && bi < IM_NB)
+                band[bi] += (double)re[k] * re[k] + (double)im[k] * im[k];
+        }
+    }
+}
+static int im_run(int mac, int v, double *band)
+{
+    int fd[2], st;
+    pid_t pid;
+    if (pipe(fd))
+        return -1;
+    fflush(stdout);
+    pid = fork();
+    if (pid < 0)
+        return -1;
+    if (!pid) {
+        double b[IM_NB];
+        close(fd[0]);
+        im_child(mac, v, b);
+        if (write(fd[1], b, sizeof b) != (ssize_t)sizeof b)
+            _exit(1);
+        _exit(0);
+    }
+    close(fd[1]);
+    {
+        size_t got = 0;
+        while (got < IM_NB * sizeof *band) {
+            ssize_t r = read(fd[0], (char *)band + got, IM_NB * sizeof *band - got);
+            if (r <= 0)
+                break;
+            got += (size_t)r;
+        }
+        close(fd[0]);
+        waitpid(pid, &st, 0);
+        return got == IM_NB * sizeof *band ? 0 : -1;
+    }
+}
+/* the spectra's distance in dB (rms over the bands within 60 dB of the loudest) */
+static double im_dist(const double *a, const double *b)
+{
+    double top = 1e-30, s = 0;
+    int k, nb = 0;
+    for (k = 0; k < IM_NB; k++) {
+        top = a[k] > top ? a[k] : top;
+        top = b[k] > top ? b[k] : top;
+    }
+    for (k = 0; k < IM_NB; k++) {
+        double fl = top * 1e-6, da = 10 * log10((a[k] > fl ? a[k] : fl) / top), db = 10 * log10((b[k] > fl ? b[k] : fl) / top);
+        if (a[k] > fl || b[k] > fl) {
+            s += (da - db) * (da - db);
+            nb++;
+        }
+    }
+    return nb ? sqrt(s / nb) : 0;
+}
+#define IM_LITTLE 1.0                               /* dB: below, no change; below IM_STRONG, a little */
+#define IM_STRONG 3.0
+static int im_level(double d) { return d < IM_LITTLE ? 0 : d < IM_STRONG ? 1 : 2; }
+static int cmd_impact(int verbose)
+{
+    int e, p, mac[2], total = 0, k;
+    int count[2][3] = {{0}};
+    cl_init(1);
+    mac[0] = P("MAC1");
+    mac[1] = P("MAC2");
+    solo_strip(0);
+    printf("/* SPDX-License-Identifier: GPL-3.0-only */\n"
+           "/* Generated by `clipper_cli impact` (tests/port/clipper_cli.c): how much BRITE (bits 0-1) and TIMBR (bits 2-3)\n"
+           " * change each factory sound, all the way down or up: 0 not audibly, 1 a little, 2 clearly (the strip faders'\n"
+           " * shade). A chord held 0.8 s, third-octave spectra; under %.1f dB rms: 0, under %.1f: 1. Do not edit. */\n",
+           IM_LITTLE, IM_STRONG);
+    printf("static const uint8_t CL_MACRO_IMPACT[] = {\n");
+    for (e = 0; e < cl_engines(); e++) {
+        printf("    /* %s */", cl_engine_name(e));
+        for (p = 0; p < cl_presets(e); p++) {
+            double b0[IM_NB], b[IM_NB];
+            int lv[2], m;
+            quiet();
+            cl_set_sound(0, e, p);
+            render(0.05, 0);
+            if (im_run(-1, 0, b0))
+                return 1;
+            for (m = 0; m < 2; m++) {
+                double d1, d2;
+                if (im_run(mac[m], -64, b))
+                    return 1;
+                d1 = im_dist(b0, b);
+                if (im_run(mac[m], 63, b))
+                    return 1;
+                d2 = im_dist(b0, b);
+                lv[m] = im_level(d1 > d2 ? d1 : d2);
+                count[m][lv[m]]++;
+                if (verbose)
+                    fprintf(stderr, "%-8s %-16s %s %5.1f %5.1f -> %d\n", cl_engine_name(e), cl_preset_name(e, p),
+                            m ? "TIMBR" : "BRITE", d1, d2, lv[m]);
+            }
+            printf("%s%d,", p % 16 ? " " : "\n    ", lv[0] | lv[1] << 2);
+            total++;
+        }
+        printf("\n");
+    }
+    printf("};\n/* %d sounds; BRITE: %d none, %d little, %d clear; TIMBR: %d none, %d little, %d clear */\n", total,
+           count[0][0], count[0][1], count[0][2], count[1][0], count[1][1], count[1][2]);
+    for (k = 0; k < 2; k++)
+        fprintf(stderr, "%s: %d none, %d little, %d clear\n", k ? "TIMBR" : "BRITE", count[k][0], count[k][1], count[k][2]);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 2 && !strcmp(argv[1], "check"))
@@ -1231,6 +1398,8 @@ int main(int argc, char **argv)
         return cmd_threads(argc > 2 ? atof(argv[2]) : 5.0);
     if (argc >= 4 && !strcmp(argv[1], "midi"))
         return cmd_midi(argv[2], argv[3]);
-    fprintf(stderr, "usage: clipper_cli check [DIR] | threads [SECS] | midi IN.mid OUT.wav\n");
+    if (argc >= 2 && !strcmp(argv[1], "impact"))
+        return cmd_impact(argc > 2);
+    fprintf(stderr, "usage: clipper_cli check [DIR] | threads [SECS] | midi IN.mid OUT.wav | impact [-v] > firmware/port/macro_impact.h\n");
     return 2;
 }

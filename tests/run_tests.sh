@@ -334,6 +334,8 @@ if $PORT_UB -o "$OUT/clipper_cli_asan" firmware/port/clipper_core.c tests/port/c
     run "Android port under ASan + UBSan" "$OUT/clipper_cli_asan" check
     run "Android port: the threads under ASan + UBSan" "$OUT/clipper_cli_asan" threads 4
 fi
+run "Android port: firmware/port/macro_impact.h matches the measurement (clipper_cli impact)" \
+    sh -c "'$OUT/clipper_cli' impact > '$OUT/macro_impact.h' 2>/dev/null && diff firmware/port/macro_impact.h '$OUT/macro_impact.h' >/dev/null && echo 'macro_impact.h up to date'"
 run "Android app: the Kotlin bridge's calls match native-lib.cpp's JNI functions" python3 tests/port/jni_names.py
 rm -rf "$OUT/port_gen"
 run "Android port: firmware/port/gen matches the generators (tools/port_gen.sh)" \
