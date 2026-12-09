@@ -14,8 +14,8 @@ ALL OFF.
 SOUND and PATCHES pages show), its channel (KEYS: the keyboard below, not MIDI; CH OFF; CH 1-16) with a light that flashes when MIDI arrives on it, octave − / +; ENGINE (23) and SOUND
 (that engine's sounds, ◀ ▶ to step); **SOUNDS BY KIND**: every factory sound grouped as on the FM-1 (BASS, KEYS,
 PAD ...), choosing engine and sound together; **MUTE**, the arpeggiator (ARP: OFF, UP, DN ... TURNG) and its
-**HOLD**; **RST** (after the FX switcher: the sound's own values again, all but the level; changing the sound keeps
-the faders where they are); then eight faders: the four macros (BRITE TIMBR MOTN SPACE), two effects (**FX** switches between filter /
+**HOLD**; **RST** (after the FX switcher: the faders as the sound sets them, pan and filter centred, the level and the
+sound itself as they are; changing the sound keeps the faders where they are); then eight faders: the four macros (BRITE TIMBR MOTN SPACE), two effects (**FX** switches between filter /
 drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. BRITE and TIMBR are shaded by how much they change the
 sound (the strip's colour: clearly; darker: a little; very dark: not audibly). Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
@@ -114,8 +114,9 @@ expected, what happened.
    (clearly), darker (a little), very dark (not audibly). Changing the sound changes the shade (e.g. most DIGITAL
    sounds: both bright; some FMX sounds: BRITE very dark).
 11. STRIPS: changing the engine, the sound (◀ ▶) or a sound from SOUNDS BY KIND keeps the eight faders where they
-   are (macros, drive, sends, insert mix, level, pan, filter). **RST** (right of the FX switcher) puts the sound's own
-   values back (faders, arpeggiator, the engine's values), pan and filter to the middle; the level stays.
+   are (macros, drive, sends, insert mix, level, pan, filter). **RST** (right of the FX switcher) puts the faders back as
+   the sound sets them (macros, drive, sends, insert mix), pan and filter to the middle; the level, the sound, its
+   values edited on SOUND and the arpeggiator stay.
 
 ## What is where
 

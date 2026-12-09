@@ -601,22 +601,38 @@ void cl_set_sound(int s, int e, int p)
 }
 void cl_set_engine(int s, int e) { cl_set_sound(s, e, 0); }
 
-/* RST: the strip's sound as loading it sets it (its macros, sends, arpeggiator, values), pan and the filter in the
- * middle; its level and mute as they are */
+/* RST: the strip card's faders as the sound sets them when it loads (the macros, drive, sends, insert mix: ui.c
+ * apply_preset_to's values, worked out here without loading it), pan and the filter in the middle; the sound itself
+ * (its engine values, what SOUND edited, the arpeggiator), level and mute as they are */
 void cl_strip_reset(int s)
 {
+    static const uint8_t FX_DEF[4] = {0, 24, 28, 36};   /* (as apply_preset_to) */
+    int16_t q[P_COUNT];
+    const engine_t *e;
+    const preset_t *pr;
     track_t *t;
+    uint32_t i;
     if (!cl_ready || !strip_ok(s))
         return;
     t = &trk[s];
     pthread_mutex_lock(&ctl_lock);
-    fm1_irq_off();
-    t->p[P_AMODE] = 0;                             /* (no arpeggiator of the player's: the sound's own) */
-    t->p[P_AHOLD] = 0;
-    t->p[P_PAN] = TP[P_PAN].def;
-    t->p[P_TFLT] = TP[P_TFLT].def;
-    apply_preset_to(t, t->preset);
-    fm1_irq_on();
+    e = ENGINES[t->eng_req % NENGINES];
+    if (e->npresets) {
+        pr = &e->presets[t->preset % e->npresets];
+        for (i = 0; i < P_COUNT; i++)
+            q[i] = i < P_E0 ? TP[i].def : t->p[i];
+        q[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+        for (i = 0; i < 4u; i++)
+            q[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+        q[P_DLY] = q[P_REV] = 0;                   /* (the factory sounds dry: apply_preset_to) */
+        preset_extras(q, pr);
+        fm1_irq_off();
+        for (i = 0; i < sizeof CL_KEEP; i++)
+            t->p[CL_KEEP[i]] = q[CL_KEEP[i]];
+        t->p[P_PAN] = TP[P_PAN].def;
+        t->p[P_TFLT] = TP[P_TFLT].def;
+        fm1_irq_on();
+    }
     bump(s);
     pthread_mutex_unlock(&ctl_lock);
 }

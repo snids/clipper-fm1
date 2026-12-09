@@ -40,10 +40,11 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val arp = ChoiceButton(context, 13f)
     private val hold = ToggleButton(context, "HOLD", colour)
     private val fxButton = context.button("FX  FILTER · DRIVE", 12f) { nextFx() }
-    // RST: the sound's own values again (a sound change keeps the macros, drive, sends and insert mix); not the level
+    // RST: the faders as the sound sets them, pan and filter centred (a sound change keeps them); not the level, not
+    // the sound itself
     private val resetButton = context.button("RST", 12f) {
         Engine.post { ClipperBridge.stripReset(strip) }
-        showReadout("RESET · the sound's own values, level kept")
+        showReadout("RESET · the faders as the sound sets them, level kept")
     }
     private val readout = context.text("", 13f, Color.WHITE).apply { gravity = Gravity.CENTER }
     private val send = stripSend { strip }

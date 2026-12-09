@@ -52,8 +52,8 @@ void cl_set_engine(int strip, int e);            /* its first sound */
 void cl_set_preset(int strip, int p);            /* a sound of the strip's engine */
 void cl_set_sound(int strip, int e, int p);      /* engine and sound together; the strip card's macros, drive, sends
                                                   * and insert mix stay as they are (as do level, pan, filter) */
-void cl_strip_reset(int strip);                  /* the sound's own values again (RST), pan and filter centred; the
-                                                  * level and mute stay */
+void cl_strip_reset(int strip);                  /* RST: the strip card's faders as the sound sets them, pan and
+                                                  * filter centred; the sound itself, level and mute stay */
 void cl_engine_reset(int strip);                 /* the engine's values (E0-E7) back to the sound's own */
 
 /* ---- strips: MIDI */

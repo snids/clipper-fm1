@@ -935,32 +935,40 @@ static void check_keep(void)
 {
     static const char *const K[] = {"MAC1", "MAC2", "MAC3", "MAC4", "DIST", "CHORUS", "DELAY", "REVERB", "INS_MIX"};
     int32_t own[9], v[9];
-    int k, kept = 1, back = 1, lv = P("LEVEL"), pan = P("PAN"), flt = P("FILTER");
+    int k, s, kept = 1, back = 1, lv = P("LEVEL"), pan = P("PAN"), flt = P("FILTER"), e0 = P("E0"), atk = P("ATK");
+    int e, pr, eo, ao;
     quiet();
-    cl_set_sound(0, 1, 2);
-    cl_strip_reset(0);
-    for (k = 0; k < 9; k++)
-        own[k] = cl_get(0, P(K[k]));
-    for (k = 0; k < 9; k++) {
-        v[k] = 37 + k;
-        cl_set(0, P(K[k]), v[k]);
+    cl_reset();                                   /* (each strip its first sound, loaded as the FM-1 loads it) */
+    for (s = 0; s < CL_STRIPS; s++) {
+        e = cl_engine(s);
+        pr = cl_preset(s);
+        for (k = 0; k < 9; k++)
+            own[k] = cl_get(s, P(K[k]));
+        for (k = 0; k < 9; k++) {
+            v[k] = 37 + k;
+            cl_set(s, P(K[k]), v[k]);
+        }
+        cl_set(s, lv, 77);
+        cl_set(s, pan, -20);
+        cl_set(s, flt, 15);
+        cl_set_sound(s, (e + 1) % cl_engines(), 1);
+        cl_set_sound(s, e, pr);
+        for (k = 0; k < 9; k++)
+            kept &= cl_get(s, P(K[k])) == v[k];
+        kept &= cl_get(s, lv) == 77 && cl_get(s, pan) == -20 && cl_get(s, flt) == 15;
+        cl_set(s, e0, cl_get(s, e0) == 0 ? 1 : 0);  /* (SOUND's edits: RST leaves them) */
+        cl_set(s, atk, 99);
+        eo = cl_get(s, e0);
+        ao = cl_get(s, atk);
+        cl_strip_reset(s);
+        for (k = 0; k < 9; k++)
+            back &= cl_get(s, P(K[k])) == own[k];
+        back &= cl_get(s, lv) == 77 && cl_get(s, pan) == 0 && cl_get(s, flt) == 0 && cl_get(s, e0) == eo &&
+                cl_get(s, atk) == ao && cl_engine(s) == e && cl_preset(s) == pr;
     }
-    cl_set(0, lv, 77);
-    cl_set(0, pan, -20);
-    cl_set(0, flt, 15);
-    cl_set_sound(0, 13, 1);
-    cl_set_preset(0, 2);
-    cl_set_sound(0, 1, 2);
-    for (k = 0; k < 9; k++)
-        kept &= cl_get(0, P(K[k])) == v[k];
-    kept &= cl_get(0, lv) == 77 && cl_get(0, pan) == -20 && cl_get(0, flt) == 15;
-    cl_strip_reset(0);
-    for (k = 0; k < 9; k++)
-        back &= cl_get(0, P(K[k])) == own[k];
-    back &= cl_get(0, lv) == 77 && cl_get(0, pan) == 0 && cl_get(0, flt) == 0;
-    check(kept && back, "a sound change keeps the macros, drive, sends, insert mix (and level, pan, filter); RST: the "
-          "sound's own, pan and filter centred, the level kept");
-    cl_set(0, lv, 104);
+    check(kept && back, "a sound change keeps the macros, drive, sends, insert mix (and level, pan, filter); RST: those "
+          "as the sound loads them, pan and filter centred; the level, the sound and SOUND's edits kept (4 strips)");
+    cl_reset();
     quiet();
 }
 
