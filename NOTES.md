@@ -155,4 +155,5 @@ what happened.
   velocity)`, a note-on to that strip alone (`to_strips`' strip filter), a note-off to every strip on KEYS (a pad
   let go after another strip is chosen does not stick); other strips' held notes (HOLD with the arp off: the
   firmware's keyboard hold) sound on. The pads dim (0.4) when the chosen strip is not on KEYS and light in its
-  colour; KEYS chosen in a strip's channel menu chooses that strip. Checked in `clipper_cli check`.
+  colour; KEYS chosen in a strip's channel menu chooses that strip. Checked in `clipper_cli check`. Passed on the tablet
+  (checklist 13).
