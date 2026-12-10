@@ -70,16 +70,16 @@ heaviest engines (HYBRID, JUNO) cost about twice the average.
 ## First time: get the project into Android Studio
 
 1. Android Studio's Welcome screen: **Clone Repository**. URL: `https://github.com/snids/clipper-fm1`. Clone.
-2. When it opens the top folder: the branch widget (bottom right or top left) → **Remote Branches** →
-   `origin/claude/exciting-goldberg-ez29cc` → **Checkout**.
+2. When it opens the top folder: check the branch widget (bottom right or top left) says `main` (if not:
+   **Remote Branches** → `origin/main` → **Checkout**).
 3. **File → Close Project**. On the Welcome screen: **Open**, and choose the `android` folder inside the clone (not
-   the top folder). **Trust** it.
+   the top folder: it has no Gradle files, so Studio says "unable to find Gradle tasks to build"). **Trust** it.
 4. Let Gradle sync. Accept what it offers to install (the Android 37 platform, the NDK, CMake 3.22.1).
 5. Connect the tablet over USB with USB debugging on, choose it in the device menu, press **▶ Run**.
 
 The first build takes a few minutes: it compiles the firmware's C code for the tablet.
 
-**Later updates:** **Git → Pull** (the same branch), then **▶ Run**.
+**Later updates:** **Git → Pull** (`main`), then **▶ Run**.
 
 **If the build fails:** copy the red text from the **Build** panel (the first error is the one that matters) and
 paste it into the chat.
