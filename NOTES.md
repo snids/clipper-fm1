@@ -38,6 +38,11 @@ Possible additions (none planned yet; the firmware has the code for each):
   length, smoothing, start), dropped from SOUND for want of the lanes.
 - **DX7 `.syx` banks into FM6 / FMX**: load a 32-voice bank file from the tablet and play its voices.
 - **Scala `.scl` tunings into the USER tuning**: any tuning file for the master's TUNING (A4 and fine tune stay).
+- **Sends as matrix destinations**: DELAY SEND and REVERB SEND (dub throws from the mod wheel or pressure, swells
+  from an envelope, rhythmic echoes from an LFO), perhaps INSERT MIX; not the chorus send (hardly heard moving). The
+  sends are per strip, the matrix per voice: the strip-wide sources (free LFOs, MW, AT, MAC1-4) fit; per-note ones
+  (ENV, VEL, KEY, RAND) would follow the newest note, as PAN does. Port-only destinations after MT_E1+7 (a hook),
+  evaluated per strip in fx.c, gliding as the sends do (no clicks). About half a day with a test.
 - **Macros on the SOUND page too** (removed in phase 3 at the user's request: they are on the strip cards), for a
   single view of a sound.
 - The firmware's RANDOM (by section) and MORPH on a strip.
