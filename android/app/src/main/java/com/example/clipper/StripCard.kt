@@ -24,7 +24,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     // The effect pairs the two FX faders show, in turn.
     private val USER_SOURCE = setOf("SAMPLE", "GRAIN", "WAVE")
     private val fxPairs = listOf("FILTER" to "DIST", "CHORUS" to "DELAY", "REVERB" to "INS_MIX")
-    private val fxNames = listOf("FILTER · DRIVE", "CHORUS · DELAY", "REVERB · INSERT")
+    private val fxNames = listOf("DJ FILTER · DRIVE", "CHORUS · DELAY", "REVERB · INSERT")
     private var fx = 0
 
     private val number = context.text("${strip + 1}", 26f, colour, bold = true).apply {
@@ -40,7 +40,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val mute = ToggleButton(context, "MUTE", colour)
     private val arp = ChoiceButton(context, 13f)
     private val hold = ToggleButton(context, "HOLD", colour)
-    private val fxButton = context.button("FX  FILTER · DRIVE", 12f) { nextFx() }
+    private val fxButton = context.button("FX  DJ FILTER · DRIVE", 12f) { nextFx() }
     // RST: the faders as the sound sets them, pan and filter centred (a sound change keeps them); not the level, not
     // the sound itself
     private val resetButton = context.button("RST", 12f) {
@@ -155,7 +155,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private fun bindFaders() {
         val c = catalogue ?: return
         val keys = listOf("MAC1", "MAC2", "MAC3", "MAC4", fxPairs[fx].first, fxPairs[fx].second, "LEVEL", "PAN")
-        keys.forEachIndexed { j, k -> faders[j].bind(c.p(k), k) }
+        // (FILTER: the strip's DJ filter after the sound, low-pass left, high-pass right; not the sound's own CUT)
+        keys.forEachIndexed { j, k -> faders[j].bind(c.p(k), k, if (k == "FILTER") "DJ" else null) }
     }
 
     // Every factory sound, kind by kind (as the FM-1's sound list): a menu per kind, "SOUND · ENGINE" in each.

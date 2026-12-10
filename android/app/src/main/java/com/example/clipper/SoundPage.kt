@@ -54,7 +54,7 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         enginePanel = engine
         val env = panel("ENVELOPE", k("ATK", "ATTACK"), k("DEC", "DECAY"), k("SUS", "SUSTAIN"), k("REL", "RELEASE"),
             k("ENV_FLT", "→ FILTER"), k("ENV_PIT", "→ PITCH"), k("ENV_SHP", "→ SHAPE"), k("VEL_FLT", "VELOCITY → FILT"))
-        val voice = panel("FILTER · VOICE", k("FILTER", "FILTER"), k("FMODEL", "MODEL"), k("VOICE", "VOICE MODE"),
+        val voice = panel("FILTER · VOICE", k("FILTER", "DJ FILTER"), k("FMODEL", "FILTER MODEL"), k("VOICE", "VOICE MODE"),
             k("GLIDE", "GLIDE"), k("GLIDE_MODE", "GLIDE MODE"), k("PRIO", "PRIORITY"), k("ALLOC", "ALLOCATION"),
             k("DETUNE", "DETUNE"), k("SPREAD", "SPREAD"), k("VINTAGE", "VINTAGE"), k("MW_DST", "MOD WHEEL →"),
             k("AT_DST", "PRESSURE →"))

@@ -85,6 +85,8 @@ what happened.
    move (no TABL, ALG, WAVE, SET, MODEL ...; no second CUT; a value named like a common one as "E·PITCH"). Slots
    7-12 show the engine's names as 1-6 do (they showed E1-E8). A slot set to one no longer offered shows it with
    "(none)".
+14. Names: the strip's FILTER fader and the one on SOUND (FILTER · VOICE) read DJ FILTER (the strip's low-pass /
+   high-pass after the sound, as the master's); SOUND's MODEL reads FILTER MODEL (the sound's own filter).
 
 ## Done
 
