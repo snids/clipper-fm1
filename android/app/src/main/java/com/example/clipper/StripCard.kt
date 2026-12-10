@@ -71,6 +71,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         channel.onChoose = { i ->
             val ch = if (i == 0) ClipperBridge.KEYS else i - 1
             Engine.post { ClipperBridge.setChannel(strip, ch) }
+            if (i == 0) onSelect(strip)            // (KEYS chosen: the keyboard plays this strip)
         }
         head.addView(channel)
         head.addView(activity.apply { setPadding(context.dp(6), 0, 0, 0) })

@@ -19,9 +19,11 @@ sound itself as they are; changing the sound keeps the faders where they are); t
 drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. BRITE and TIMBR are shaded by how much they change the
 sound (the strip's colour: clearly; darker: a little; very dark: not audibly). Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
-finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays every strip
-whose channel is KEYS (several: layered). A strip's own OCT moves it up or down; KEYS VELOCITY (on MASTER ·
-MONITOR) sets how hard the pads play.
+finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays the chosen
+(outlined) strip alone, if its channel is KEYS (other strips on KEYS do not play; their notes held with HOLD sound
+on). When the chosen strip is not on KEYS the pads are dimmed and play nothing; held pads light in the chosen
+strip's colour. Choosing KEYS in a strip's channel menu also chooses that strip. A strip's own OCT moves it up or
+down; KEYS VELOCITY (on MASTER · MONITOR) sets how hard the pads play.
 
 **Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts, with the keyboard under them: here it
 plays the strip shown, whatever its channel, to hear each change as it is made:
@@ -68,16 +70,16 @@ heaviest engines (HYBRID, JUNO) cost about twice the average.
 ## First time: get the project into Android Studio
 
 1. Android Studio's Welcome screen: **Clone Repository**. URL: `https://github.com/snids/clipper-fm1`. Clone.
-2. When it opens the top folder: the branch widget (bottom right or top left) → **Remote Branches** →
-   `origin/claude/exciting-goldberg-ez29cc` → **Checkout**.
+2. When it opens the top folder: check the branch widget (bottom right or top left) says `main` (if not:
+   **Remote Branches** → `origin/main` → **Checkout**).
 3. **File → Close Project**. On the Welcome screen: **Open**, and choose the `android` folder inside the clone (not
-   the top folder). **Trust** it.
+   the top folder: it has no Gradle files, so Studio says "unable to find Gradle tasks to build"). **Trust** it.
 4. Let Gradle sync. Accept what it offers to install (the Android 37 platform, the NDK, CMake 3.22.1).
 5. Connect the tablet over USB with USB debugging on, choose it in the device menu, press **▶ Run**.
 
 The first build takes a few minutes: it compiles the firmware's C code for the tablet.
 
-**Later updates:** **Git → Pull** (the same branch), then **▶ Run**.
+**Later updates:** **Git → Pull** (`main`), then **▶ Run**.
 
 **If the build fails:** copy the red text from the **Build** panel (the first error is the one that matters) and
 paste it into the chat.
@@ -119,11 +121,17 @@ expected, what happened.
    values edited on SOUND and the arpeggiator stay.
 12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
    button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
-13. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
+13. The keyboard under the strips plays only the chosen (outlined) strip, if its channel is KEYS: put strips 1 and 2
+   on KEYS, choose 1 and play (2 is silent), choose 2 (1 is silent). Choose a strip not on KEYS: the pads dim and
+   play nothing. Held pads light in the chosen strip's colour. Hold a pad, choose another strip, let go: no note
+   sticks. Turn HOLD on for strip 1, play a chord on it, choose strip 2 and play: strip 1's chord sounds on until
+   HOLD is turned off. Choosing KEYS in a strip's channel menu also chooses that strip. On SOUND the keyboard plays
+   the strip shown, as before.
+14. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
    move (no TABL, ALG, WAVE, SET, MODEL ...; no second CUT; a value named like a common one as "E·PITCH"). Slots
    7-12 show the engine's names as 1-6 do (they showed E1-E8). A slot set to one no longer offered shows it with
    "(none)".
-14. Names: the strip's FILTER fader and the one on SOUND (FILTER · VOICE) read DJ FILTER (the strip's low-pass /
+15. Names: the strip's FILTER fader and the one on SOUND (FILTER · VOICE) read DJ FILTER (the strip's low-pass /
    high-pass after the sound, as the master's); SOUND's MODEL reads FILTER MODEL (the sound's own filter).
 
 ## What is where
@@ -138,7 +146,7 @@ expected, what happened.
 | `MidiInputManager.kt`, `MidiParser.kt` | MIDI controllers, and turning MIDI bytes into messages (MIDI clock passed on) |
 | `MidiMonitor.kt` | the MIDI coming in, for the screen |
 | `MainActivity.kt` | the screen: the top bar, the four pages, and following the synth |
-| `Keyboard.kt` | the keyboard under the strips (plays the strips on KEYS) |
+| `Keyboard.kt` | the keyboard under the strips (plays the chosen strip, if on KEYS) |
 | `StripCard.kt`, `SoundPage.kt`, `EffectsPage.kt`, `MasterPage.kt`, `PatchPage.kt` | page 1's strips, pages 2 to 5 |
 | `Controls.kt` | a control for any parameter, built from the core's list (fader or menu, readout) |
 | `Params.kt` | what the screen reads: the sound catalogue, a strip's and the master's state, full names |

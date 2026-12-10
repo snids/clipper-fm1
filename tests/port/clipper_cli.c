@@ -270,22 +270,75 @@ static void check_routing(void)
     midi3(0x82, 60, 0);
     routing_default();
     quiet();
-    /* the screen's keyboard: strips on KEYS play it (two at once), MIDI does not reach them, others do not hear it */
+    /* the screen's keyboard: it plays the chosen strip alone (2 and 4 on KEYS, 2 chosen), MIDI does not reach them,
+       others do not hear it */
     {
         uint32_t act = cl_midi_activity(16);
+        int hold = P("ARP_HOLD"), rel = P("REL"), rel1 = cl_get(1, rel), rel3 = cl_get(3, rel);
         cl_set_channel(1, CL_KEYS);
         cl_set_channel(3, CL_KEYS);
         for (k = 0; k < CL_STRIPS; k++)
             cl_meter(k);
-        cl_keys(60, 100);
+        cl_keys(1, 60, 100);
         render(0.3, 0);
         {
             int32_t a = cl_meter(0), b = cl_meter(1), c = cl_meter(2), d = cl_meter(3);
-            check(a < 30 && b > 300 && c < 30 && d > 300 && cl_channel(1) == CL_KEYS && cl_midi_activity(16) == act + 1u,
-                  "the keys play the strips on KEYS (2 and 4: %d %d) and no other (1 and 3: %d %d)", b, d, a, c);
+            check(a < 30 && b > 300 && c < 30 && d < 30 && cl_channel(1) == CL_KEYS && cl_midi_activity(16) == act + 1u,
+                  "the keys play the chosen strip on KEYS (2: %d), not the other on KEYS (4: %d) nor 1, 3 (%d %d)",
+                  b, d, a, c);
         }
-        cl_keys(60, 0);
+        cl_keys(1, 60, 0);
         quiet();
+        /* a strip chosen that is not on KEYS: nothing plays */
+        cl_keys(2, 60, 100);
+        cl_keys(0, 62, 100);
+        render(0.3, 0);
+        {
+            int32_t a = cl_meter(0), b = cl_meter(1), c = cl_meter(2), d = cl_meter(3);
+            check(a < 30 && b < 30 && c < 30 && d < 30, "the keys with a strip chosen that is not on KEYS: silence (%d %d %d %d)",
+                  a, b, c, d);
+        }
+        cl_keys(2, 60, 0);
+        cl_keys(0, 62, 0);
+        /* a key pressed on strip 2, let go after strip 4 is chosen: it does not stick; 4's own note goes on */
+        cl_set(1, rel, 0);
+        cl_set(3, rel, 0);
+        cl_keys(1, 62, 100);
+        render(0.2, 0);
+        cl_keys(3, 64, 100);                      /* (4 chosen, a key played on it) */
+        render(0.2, 0);
+        {
+            int v2 = cl_voices(1), v4 = cl_voices(3);
+            cl_keys(3, 62, 0);                    /* (2's key let go, 4 chosen) */
+            render(1.5, 0);
+            check(v2 > 0 && v4 > 0 && cl_voices(1) == 0 && cl_voices(3) > 0,
+                  "a key let go after another strip is chosen does not stick (strip 2: %d voices, then %d; strip 4 "
+                  "plays on: %d)", v2, cl_voices(1), cl_voices(3));
+        }
+        cl_keys(3, 64, 0);
+        quiet();
+        /* held notes on one strip (HOLD, the keyboard hold) keep sounding while another strip is played and let go */
+        cl_set(1, hold, 1);
+        cl_keys(1, 60, 100);
+        render(0.1, 0);
+        cl_keys(1, 60, 0);                        /* (let go: HOLD keeps it) */
+        cl_keys(3, 67, 100);                      /* (4 chosen and played) */
+        render(0.3, 0);
+        cl_keys(3, 67, 0);
+        render(1.5, 0);
+        cl_meter(1);
+        render(0.2, 0);
+        {
+            int32_t b = cl_meter(1);
+            check(cl_voices(1) > 0 && b > 300 && cl_voices(3) == 0,
+                  "HOLD on strip 2: its note sounds on while strip 4 is played and let go (%d voices, %d; strip 4: %d)",
+                  cl_voices(1), b, cl_voices(3));
+        }
+        cl_set(1, hold, 0);
+        cl_set(1, rel, rel1);
+        cl_set(3, rel, rel3);
+        quiet();
+        cl_set_channel(3, 4);
         render(0.5, 0);
         for (k = 0; k < CL_STRIPS; k++)
             cl_meter(k);

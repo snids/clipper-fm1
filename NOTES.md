@@ -81,11 +81,17 @@ what happened.
    values edited on SOUND and the arpeggiator stay.
 12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
    button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
-13. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
+13. The keyboard under the strips plays only the chosen (outlined) strip, if its channel is KEYS: put strips 1 and 2
+   on KEYS, choose 1 and play (2 is silent), choose 2 (1 is silent). Choose a strip not on KEYS: the pads dim and
+   play nothing. Held pads light in the chosen strip's colour. Hold a pad, choose another strip, let go: no note
+   sticks. Turn HOLD on for strip 1, play a chord on it, choose strip 2 and play: strip 1's chord sounds on until
+   HOLD is turned off. Choosing KEYS in a strip's channel menu also chooses that strip. On SOUND the keyboard plays
+   the strip shown, as before.
+14. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
    move (no TABL, ALG, WAVE, SET, MODEL ...; no second CUT; a value named like a common one as "E·PITCH"). Slots
    7-12 show the engine's names as 1-6 do (they showed E1-E8). A slot set to one no longer offered shows it with
    "(none)".
-14. Names: the strip's FILTER fader and the one on SOUND (FILTER · VOICE) read DJ FILTER (the strip's low-pass /
+15. Names: the strip's FILTER fader and the one on SOUND (FILTER · VOICE) read DJ FILTER (the strip's low-pass /
    high-pass after the sound, as the master's); SOUND's MODEL reads FILTER MODEL (the sound's own filter).
 
 ## Done
@@ -160,3 +166,9 @@ what happened.
   MAC1-4 stay sources (the macro faders as modulation sources). Checked in `clipper_cli check`.
 - Passed on the tablet: RST (faders only), the strip's SOUND button naming a user slot ("USR1 · SAW ENSEMBLE":
   SET / SRC / TABL is one value of the factory sound the strip plays).
+- The STRIPS keyboard plays only the chosen strip, if it is on KEYS (as in Tonitor): `cl_keys(strip, note,
+  velocity)`, a note-on to that strip alone (`to_strips`' strip filter), a note-off to every strip on KEYS (a pad
+  let go after another strip is chosen does not stick); other strips' held notes (HOLD with the arp off: the
+  firmware's keyboard hold) sound on. The pads dim (0.4) when the chosen strip is not on KEYS and light in its
+  colour; KEYS chosen in a strip's channel menu chooses that strip. Checked in `clipper_cli check`. Passed on the tablet
+  (checklist 13).

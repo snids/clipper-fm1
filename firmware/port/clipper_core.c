@@ -460,11 +460,12 @@ static void to_strip(uint32_t s, uint32_t ty, uint32_t d1, uint32_t d2)
         }
     }
 }
-static void to_strips(int8_t match, uint32_t ty, uint32_t d1, uint32_t d2)
+/* (`only`: that strip alone, if it listens on `match`; -1: every strip on `match`) */
+static void to_strips(int8_t match, int only, uint32_t ty, uint32_t d1, uint32_t d2)
 {
     uint32_t s;
     for (s = 0; s < NPART; s++)
-        if (cl_ch[s] == match)
+        if (cl_ch[s] == match && (only < 0 || (uint32_t)only == s))
             to_strip(s, ty, d1, d2);
 }
 
@@ -490,7 +491,7 @@ void cl_midi(const uint8_t *m, uint32_t len)
     d2 = len > 2u ? m[2] & 127u : 0u;
     atomic_fetch_add(&cl_act[ch], 1u);
     pthread_mutex_lock(&midi_lock);
-    to_strips((int8_t)(ch + 1u), ty, d1, d2);
+    to_strips((int8_t)(ch + 1u), -1, ty, d1, d2);
     pthread_mutex_unlock(&midi_lock);
 }
 
@@ -504,14 +505,21 @@ void cl_play(int strip, int note, int velocity)
     pthread_mutex_unlock(&midi_lock);
 }
 
-/* the screen's keyboard: a note to every strip on CL_KEYS (velocity 0: let go). Any thread, as cl_midi. */
-void cl_keys(int note, int velocity)
+/* the screen's keyboard: a note-on to `strip` alone, if its channel is CL_KEYS (another strip on KEYS does not play
+   it); a note-off (velocity 0) to every strip on CL_KEYS, so a key let go after another strip is chosen does not
+   stick. What other strips hold (the arpeggiator's HOLD) is left alone. Any thread, as cl_midi. */
+void cl_keys(int strip, int note, int velocity)
 {
     if (!cl_ready || note < 0 || note > 127)
         return;
+    if (velocity > 0 && (!strip_ok(strip) || cl_ch[strip] != CL_KEYS))
+        return;                                    /* (the chosen strip is not on KEYS: nothing plays) */
     atomic_fetch_add(&cl_act[16], 1u);
     pthread_mutex_lock(&midi_lock);
-    to_strips(CL_KEYS, velocity > 0 ? 0x90u : 0x80u, (uint32_t)note, (uint32_t)clamp(velocity, 0, 127));
+    if (velocity > 0)
+        to_strips(CL_KEYS, strip, 0x90u, (uint32_t)note, (uint32_t)clamp(velocity, 0, 127));
+    else
+        to_strips(CL_KEYS, -1, 0x80u, (uint32_t)note, 0u);
     pthread_mutex_unlock(&midi_lock);
 }
 

@@ -32,7 +32,8 @@ void cl_midi(const uint8_t *msg, uint32_t len);
 void cl_all_notes_off(void);
 void cl_reset(void);             /* control: everything as at the start (sounds, channels, master) */
 uint32_t cl_midi_activity(int channel);   /* messages seen on a channel (0..15; 16: the keys) since start, for lights */
-void cl_keys(int note, int velocity);     /* the screen's keyboard: to the strips on CL_KEYS (velocity 0: off); any thread */
+void cl_keys(int strip, int note, int velocity); /* the screen's keyboard: note-on to `strip` if on CL_KEYS; off
+                                                   (velocity 0) to every strip on CL_KEYS; any thread */
 void cl_play(int strip, int note, int velocity);   /* a note to one strip, whatever its channel (the SOUND page) */
 
 /* ---- strips: engine and sound */
