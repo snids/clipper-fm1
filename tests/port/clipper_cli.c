@@ -972,6 +972,38 @@ static void check_keep(void)
     quiet();
 }
 
+/* the matrix's destinations: slots 7..12 named as 1..6 (the engine's values); which act (cl_mod_dest_ok) */
+static void check_matrix_dests(void)
+{
+    int e, v, same = 1, d1 = P("M1_DST"), d7 = P("M12_DST"), wave = -1, smp = -1, dig = -1;
+    for (e = 0; e < cl_engines(); e++) {
+        char a[16], b[16];
+        cl_set_sound(0, e, 0);
+        for (v = 0; v < 15; v++) {
+            snprintf(a, sizeof a, "%s", cl_param_text(0, d1, v));
+            snprintf(b, sizeof b, "%s", cl_param_text(0, d7, v));
+            same &= !strcmp(a, b);
+        }
+        if (!strcmp(cl_engine_name(e), "WAVE"))
+            wave = e;
+        if (!strcmp(cl_engine_name(e), "SAMPLE"))
+            smp = e;
+        if (!strcmp(cl_engine_name(e), "DIGITAL"))
+            dig = e;
+    }
+    check(same, "the matrix's slots 7-12 name their destinations as slots 1-6 do (the engine's values)");
+    cl_set_sound(0, wave, 0);
+    v = !cl_mod_dest_ok(0, 0) && cl_mod_dest_ok(0, 1) && cl_mod_dest_ok(0, 6) && !cl_mod_dest_ok(0, 7) &&
+        cl_mod_dest_ok(0, 8) && !cl_mod_dest_ok(0, 15);
+    cl_set_sound(0, smp, 0);
+    v &= !cl_mod_dest_ok(0, 7) && cl_mod_dest_ok(0, 8) && !cl_mod_dest_ok(0, 12) && !cl_mod_dest_ok(0, 14);
+    cl_set_sound(0, dig, 0);
+    v &= !cl_mod_dest_ok(0, 8) && cl_mod_dest_ok(0, 11);
+    check(v, "matrix destinations that act: PITCH..LFO2 always; not WAVE's TABL, SAMPLE's SET or its unnamed values, "
+          "DIGITAL's ratios; WAVE's POS, DIGITAL's IDX yes");
+    cl_set_sound(0, 12, 0);
+}
+
 static void check_load(const char *dir)
 {
     static const int CH[4][4] = {{36, 43, 48, 55}, {60, 64, 67, 71}, {57, 60, 64, 69}, {72, 76, 79, 84}};
@@ -1027,6 +1059,7 @@ static int cmd_check(const char *dir)
     check_slots();
     check_timbre();
     check_keep();
+    check_matrix_dests();
     check_load(dir);
     check_sounds(dir);
     printf("port: %s (%d failed)\n", fails ? "FAILED" : "all passed", fails);

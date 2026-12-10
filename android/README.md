@@ -119,6 +119,10 @@ expected, what happened.
    values edited on SOUND and the arpeggiator stay.
 12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
    button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
+13. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
+   move (no TABL, ALG, WAVE, SET, MODEL ...; no second CUT; a value named like a common one as "E·PITCH"). Slots
+   7-12 show the engine's names as 1-6 do (they showed E1-E8). A slot set to one no longer offered shows it with
+   "(none)".
 
 ## What is where
 

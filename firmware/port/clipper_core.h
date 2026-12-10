@@ -76,6 +76,8 @@ void cl_param_info(int strip, int i, cl_param_info_t *out);
 const char *cl_param_label(int strip, int i);    /* the firmware's short label ("BRITE", the engine's "CUT") */
 const char *cl_param_text(int strip, int i, int32_t v);   /* the value as the FM-1 shows it, with its unit */
 int32_t cl_get(int strip, int i);
+int cl_mod_dest_ok(int strip, int v);            /* matrix destination v (M_n_DST's value) acts on the strip's engine:
+                                                  * 0 for an engine value the matrix cannot move (a list, unnamed) */
 void cl_set(int strip, int i, int32_t v);        /* clamped */
 int cl_param_cc(int i);                          /* the CC that sets it on the strip's channel, -1 none */
 

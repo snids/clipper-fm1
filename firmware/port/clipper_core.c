@@ -759,7 +759,26 @@ static void info_of(const param_desc_t *d, cl_param_info_t *o)
 }
 static const param_desc_t *strip_desc(int s, int i)
 {
-    return track_desc(&trk[s], CL_P[i].id);
+    uint32_t id = CL_P[i].id;
+    if (id >= P_M7SRC && id <= P_M12AMT && (id - P_M7SRC) % 3u == 1u)
+        id = P_M1DST;                              /* (slots 7..12's destinations: the engine's names too, as 1..6's;
+                                                    * params.c track_desc names 1..6 only) */
+    return track_desc(&trk[s], id);
+}
+
+/* does matrix destination v act on the strip's engine (voice.c: PITCH .. LFO2 always; an engine value only if it has
+ * a name, is no list of choices (an algorithm, a table, a model: the matrix leaves those) and has a range) */
+int cl_mod_dest_ok(int s, int v)
+{
+    const engine_t *e;
+    const param_desc_t *d;
+    if (!strip_ok(s) || v <= MT_OFF || v >= MT_COUNT)
+        return 0;
+    if (v < MT_E1)
+        return 1;
+    e = ENGINES[trk[s].eng_req % NENGINES];
+    d = &e->edit[v - MT_E1];
+    return d->label && d->label[0] && d->label[0] != '-' && d->fmt != F_ENUM && !d->names && d->max > d->min;
 }
 void cl_param_info(int s, int i, cl_param_info_t *o)
 {

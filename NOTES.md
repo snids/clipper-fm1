@@ -15,6 +15,9 @@ Still to do in Phase 4: the at-home tests (a MIDI keyboard; a USB audio interfac
   (`project.c` `persist_boot` uses `FL_JEDEC_OK`, which the fuzz harness never gets from
   `firmware/hal/fm1_flash_id.h`). Every other host test passes, before and after the port's hooks.
 
+- Upstream (FM-1 panel): the matrix's slots 7-12 show their destinations as E1-E8, not the engine's names
+  (params.c `track_desc` names slots 1-6 only). The port works round it.
+
 ## Not verified in the cloud session
 
 - Phase 2 checklist items 6 (USB / Bluetooth MIDI keyboard: channel, program change, bend, mod wheel, sustain) and
@@ -78,6 +81,10 @@ what happened.
    values edited on SOUND and the arpeggiator stay.
 12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
    button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
+13. SOUND, MOD, matrix DST menu: OFF PITCH CUTOFF SHAPE AMP PAN LFO2 RATE, then the engine's values the matrix can
+   move (no TABL, ALG, WAVE, SET, MODEL ...; no second CUT; a value named like a common one as "E·PITCH"). Slots
+   7-12 show the engine's names as 1-6 do (they showed E1-E8). A slot set to one no longer offered shows it with
+   "(none)".
 
 ## Done
 
@@ -143,5 +150,11 @@ what happened.
   sends): `cl_set_sound` keeps MAC1-4, DIST, the sends and INS_MIX (level, pan, filter, mute and a player's arp the
   firmware keeps already); RST on the strip card, `cl_strip_reset`: those faders as the sound loads them (worked
   out without loading it: the sound, SOUND's edits and the arp stay), pan and filter centred, level kept. INITIALIZE resets each random sound. Checked in `clipper_cli check`.
+- The matrix's destinations (the user's review): slots 7-12 named E1-E8 instead of the engine's values (params.c
+  `track_desc` names 1-6 only: the port's `strip_desc` maps them); the engine's lists (TABL, ALG, WAVE, SET, MODEL,
+  ratios ...) and unnamed values were offered but the matrix ignores them (voice.c: `F_ENUM` skipped), named
+  selectors (FM6 ALG / PTCH, FMX PTCH) jumped: `cl_mod_dest_ok`, the menu offers only what acts; the engine's CUT is
+  the same as the common CUT (both add to the cutoff): hidden, the common one shown as CUTOFF, LFO2 as LFO2 RATE.
+  MAC1-4 stay sources (the macro faders as modulation sources). Checked in `clipper_cli check`.
 - Passed on the tablet: RST (faders only), the strip's SOUND button naming a user slot ("USR1 · SAW ENSEMBLE":
   SET / SRC / TABL is one value of the factory sound the strip plays).

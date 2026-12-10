@@ -85,6 +85,7 @@ class StripModel(
     val channel: Int,
     val octave: Int,
     val params: List<ParamState>,
+    val destOk: BooleanArray = BooleanArray(0),   // per matrix destination value: it acts on this engine
 ) {
     fun value(i: Int) = params.getOrNull(i)?.value ?: 0
 
@@ -98,7 +99,7 @@ class StripModel(
             }
             return StripModel(
                 strip, ClipperBridge.engine(strip), ClipperBridge.preset(strip), ClipperBridge.channel(strip),
-                ClipperBridge.octave(strip), params,
+                ClipperBridge.octave(strip), params, BooleanArray(15) { ClipperBridge.modDestOk(strip, it) },
             )
         }
     }

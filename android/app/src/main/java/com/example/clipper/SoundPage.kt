@@ -130,7 +130,7 @@ class SoundPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         title.setTextColor(STRIP_COLOURS[strip])
         enginePanel.titleView.text = "ENGINE: ${c.engineName(m.engine)}"
         panels.forEach { it.show(m.params) }
-        matrixPanel.show(m.params)
+        matrixPanel.show(m.params, m.destOk)
     }
 }
 
@@ -153,6 +153,7 @@ class MatrixPanel(
     private val srcMin = IntArray(slots)
     private val dstMin = IntArray(slots)
     private val srcOrder = Array(slots) { IntArray(0) }   // the menu's items: each the value's offset from the minimum
+    private val dstOrder = Array(slots) { IntArray(0) }
 
     init {
         orientation = VERTICAL
@@ -173,7 +174,10 @@ class MatrixPanel(
                 val v = srcOrder[j].getOrNull(i)
                 if (srcIndex[j] >= 0 && v != null) { src[j].show(i); send(srcIndex[j], srcMin[j] + v) { } }
             }
-            dst[j].onChoose = { i -> if (dstIndex[j] >= 0) { dst[j].show(i); send(dstIndex[j], dstMin[j] + i) { } } }
+            dst[j].onChoose = { i ->
+                val v = dstOrder[j].getOrNull(i)
+                if (dstIndex[j] >= 0 && v != null) { dst[j].show(i); send(dstIndex[j], dstMin[j] + v) { } }
+            }
         }
     }
 
@@ -186,10 +190,10 @@ class MatrixPanel(
         }
     }
 
-    fun show(params: List<ParamState>) {
+    fun show(params: List<ParamState>, destOk: BooleanArray) {
         for (j in 0 until slots) {
             params.getOrNull(srcIndex[j])?.let { p -> chooseSource(j, p); srcMin[j] = p.min }
-            params.getOrNull(dstIndex[j])?.let { p -> choose(dst[j], p); dstMin[j] = p.min }
+            params.getOrNull(dstIndex[j])?.let { p -> chooseDest(j, p, destOk); dstMin[j] = p.min }
             amt[j].show(params.getOrNull(amt[j].index))
         }
     }
@@ -215,8 +219,36 @@ class MatrixPanel(
         src[j].show(order.indexOf(current))
     }
 
-    private fun choose(b: ChoiceButton, p: ParamState) {
-        b.choices = p.choices ?: (p.min..p.max).map { "$it" }
-        b.show(p.value - p.min)
+    // Destinations: OFF, the six every engine has (PITCH, CUTOFF: the filter the engine's own CUT also sets, SHAPE,
+    // AMP, PAN, LFO2 RATE), then the engine's own values the matrix can move; not its lists (an algorithm, a table, a
+    // model: the matrix leaves those), not its CUT (the same as CUTOFF), not an unnamed one. One of those still chosen
+    // stays shown, marked "(none)". An engine value named as a common one is shown "E·PITCH".
+    private fun chooseDest(j: Int, p: ParamState, destOk: BooleanArray) {
+        val names = (p.choices ?: (p.min..p.max).map { "$it" }).map { it.trim() }
+        val current = p.value - p.min
+        val order = ArrayList<Int>()
+        val labels = ArrayList<String>()
+        names.forEachIndexed { i, n ->
+            val v = p.min + i
+            val common = v in 1..6
+            val shown = v == 0 || common || (destOk.getOrElse(v) { true } && n != "CUT")
+            if (shown || i == current) {
+                order.add(i)
+                labels.add(when {
+                    v == 2 -> "CUTOFF"
+                    v == 6 -> "LFO2 RATE"
+                    !shown -> "$n (none)"
+                    !common && v != 0 && n in COMMON_DEST -> "E·$n"
+                    else -> n
+                })
+            }
+        }
+        dstOrder[j] = order.toIntArray()
+        dst[j].choices = labels
+        dst[j].show(order.indexOf(current))
+    }
+
+    private companion object {
+        val COMMON_DEST = setOf("PITCH", "CUT", "CUTOFF", "SHAPE", "AMP", "PAN", "LFO2")
     }
 }
