@@ -19,9 +19,11 @@ sound itself as they are; changing the sound keeps the faders where they are); t
 drive, chorus / delay sends, reverb send / insert mix), level and pan; a meter and the voices sounding. BRITE and TIMBR are shaded by how much they change the
 sound (the strip's colour: clearly; darker: a little; very dark: not audibly). Centred
 faders fill from the middle; double-tap a fader to reset it. The line above the faders names the fader under your
-finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays every strip
-whose channel is KEYS (several: layered). A strip's own OCT moves it up or down; KEYS VELOCITY (on MASTER ·
-MONITOR) sets how hard the pads play.
+finger and its value. **KEYS:** two rows of pads, C3-B3 below and C4-B4 above, after MidiSeq's; it plays the chosen
+(outlined) strip alone, if its channel is KEYS (other strips on KEYS do not play; their notes held with HOLD sound
+on). When the chosen strip is not on KEYS the pads are dimmed and play nothing; held pads light in the chosen
+strip's colour. Choosing KEYS in a strip's channel menu also chooses that strip. A strip's own OCT moves it up or
+down; KEYS VELOCITY (on MASTER · MONITOR) sets how hard the pads play.
 
 **Page 2, SOUND:** the chosen strip (STRIP 1-4 at the top), in three parts, with the keyboard under them: here it
 plays the strip shown, whatever its channel, to hear each change as it is made:
@@ -119,6 +121,12 @@ expected, what happened.
    values edited on SOUND and the arpeggiator stay.
 12. A strip on SAMPLE, GRAIN or WAVE whose SET / SRC / TABL (SOUND page) is a user slot shows it on its SOUND
    button: "USR1 · SAW ENSEMBLE" (the slot plays with that factory sound's other values).
+13. The keyboard under the strips plays only the chosen (outlined) strip, if its channel is KEYS: put strips 1 and 2
+   on KEYS, choose 1 and play (2 is silent), choose 2 (1 is silent). Choose a strip not on KEYS: the pads dim and
+   play nothing. Held pads light in the chosen strip's colour. Hold a pad, choose another strip, let go: no note
+   sticks. Turn HOLD on for strip 1, play a chord on it, choose strip 2 and play: strip 1's chord sounds on until
+   HOLD is turned off. Choosing KEYS in a strip's channel menu also chooses that strip. On SOUND the keyboard plays
+   the strip shown, as before.
 
 ## What is where
 
@@ -132,7 +140,7 @@ expected, what happened.
 | `MidiInputManager.kt`, `MidiParser.kt` | MIDI controllers, and turning MIDI bytes into messages (MIDI clock passed on) |
 | `MidiMonitor.kt` | the MIDI coming in, for the screen |
 | `MainActivity.kt` | the screen: the top bar, the four pages, and following the synth |
-| `Keyboard.kt` | the keyboard under the strips (plays the strips on KEYS) |
+| `Keyboard.kt` | the keyboard under the strips (plays the chosen strip, if on KEYS) |
 | `StripCard.kt`, `SoundPage.kt`, `EffectsPage.kt`, `MasterPage.kt`, `PatchPage.kt` | page 1's strips, pages 2 to 5 |
 | `Controls.kt` | a control for any parameter, built from the core's list (fader or menu, readout) |
 | `Params.kt` | what the screen reads: the sound catalogue, a strip's and the master's state, full names |

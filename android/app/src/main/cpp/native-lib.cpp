@@ -287,7 +287,7 @@ JNI(void, midi)(JNIEnv *, jobject, jint status, jint data1, jint data2) {
 }
 
 // The screen's keyboard: a note to the strips whose channel is KEYS (velocity 0: let go).
-JNI(void, keys)(JNIEnv *, jobject, jint note, jint velocity) { cl_keys(note, velocity); }
+JNI(void, keys)(JNIEnv *, jobject, jint strip, jint note, jint velocity) { cl_keys(strip, note, velocity); }
 // The SOUND page's keyboard: a note to the strip shown, whatever its channel.
 JNI(void, play)(JNIEnv *, jobject, jint strip, jint note, jint velocity) { cl_play(strip, note, velocity); }
 

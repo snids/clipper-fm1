@@ -193,7 +193,8 @@ class MainActivity : AppCompatActivity() {
             })
         }
         pageStrips.addView(cardRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        keyboard = Keyboard(this)
+        // the keyboard plays the chosen strip, if its channel is KEYS (a pad let go: every strip on KEYS)
+        keyboard = Keyboard(this) { n, v -> ClipperBridge.keys(selected, n, v) }
         pageStrips.addView(keyboard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), 0) })
         pageSound = SoundPage(this) { s -> select(s) }
@@ -267,12 +268,21 @@ class MainActivity : AppCompatActivity() {
             pageEffects.show(it)
             pagePatches.show(it)
         }
+        showKeys()
+    }
+
+    // The STRIPS keyboard: lit for the chosen strip if it is on KEYS, dimmed (playing nothing) otherwise. Pads held
+    // on another strip are not let go (they reach it when released).
+    private fun showKeys() {
+        keyboard.colour = STRIP_COLOURS[selected]
+        keyboard.active = models[selected]?.channel == ClipperBridge.KEYS
     }
 
     private fun readStrip(i: Int) {
         Engine.post({ StripModel.read(i) }) { m ->
             models[i] = m
             cards[i].show(m)
+            if (i == selected) showKeys()
             pageSound.show(m)
             pageEffects.show(m)
             pagePatches.show(m)

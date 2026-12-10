@@ -1,5 +1,7 @@
 # Instructions for Claude sessions
 
+Work on `main`: commit and push there, no other branches (the user pulls `main` into Android Studio).
+
 This repository is the Clipper firmware for the M-Vave FM-1, being ported to an Android tablet synth app.
 
 - **Read `NOTES.md` first**: open bugs, ideas, the testing checklist, the port plan and what is done.
