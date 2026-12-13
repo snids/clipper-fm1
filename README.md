@@ -5,6 +5,9 @@ Free and open source (GPL-3.0). It grew out of <a href="https://github.com/isod8
 
 <p align="center"><b><a href="https://isod89.github.io/clipper-fm1/webapp/installer/">Install it from the browser</a></b> · <a href="https://isod89.github.io/clipper-fm1/webapp/editor/">Editor</a> · <a href="https://github.com/isod89/clipper-fm1/releases">Releases</a> · <a href="QUICKSTART.md">Quick start</a> · <a href="DEMARRAGE-RAPIDE-FR.md">Démarrage rapide (français)</a> · <a href="BUILDING.md">Building</a> · <a href="web/EDITOR_PROTOCOL.md">Editor protocol</a> · <a href="docs/sloop/">SLOOP's manuals</a></p>
 
+> **Android tablet app — open in Android Studio:** clone this repo, then **File → Open** the **`android`** folder
+> inside it (not the top folder). Let Gradle sync, pick the tablet, ▶ Run. Details: [`android/README.md`](android/README.md).
+
 ---
 
 > **Status: 1.3.1.** Clipper runs on the FM-1. 1.3.1 knows the newer flash chip of the FM-1 units sold recently (see [New in 1.3.1](#new-in-131-the-newer-flash-chip)); 1.3 is a bug-fix release (see [New in 1.3](#new-in-13-a-bug-fix-release)); 1.2 brought SLOOP 2.8.3's fixes (see [New in 1.2](#new-in-12-sloop-283s-fixes-a-steadier-second-core-the-ewi-as-one-voice)). It passes its whole test suite on a computer. There is still a lot to do (see [What is left to do](#what-is-left-to-do)). Install it at your own risk, and keep a backup made with the editor. You can go back to the official firmware (V16 or V15) from the installer page, or to SLOOP with its own `INSTALL-SLOOP.bat`.
