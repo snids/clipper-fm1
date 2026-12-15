@@ -45,6 +45,8 @@ Possible additions (none planned yet; the firmware has the code for each):
   evaluated per strip in fx.c, gliding as the sends do (no clicks). About half a day with a test.
 - **Macros on the SOUND page too** (removed in phase 3 at the user's request: they are on the strip cards), for a
   single view of a sound.
+- **Faders that move with their modulation**, as in the Mutables app: a fader or knob whose parameter is a matrix
+  destination shows the modulated value live (an indicator riding along the control), not only the set value.
 - The firmware's RANDOM (by section) and MORPH on a strip.
 - Two-thread rendering through the firmware's second-core split (`cpu1_run`), if the tablet's load needs it.
 - Render natively at 48 kHz (tables are generated for 44.1 kHz).
